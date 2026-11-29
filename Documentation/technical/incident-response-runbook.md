@@ -158,7 +158,7 @@ Auditors score each local model before aggregation, and the reference manifest's
 For example, the open issue #238: `DinEmission.fundGI` can be called by anyone, so a model's emission schedule can be used up on far-future rounds.
 
 - **Contain:** freeze new minting with `setMintCap` (set it to the current total minted), and `disableModel` to stop emission funding for an affected model.
-- **Fix:** once the cause is fixed, `setEmissionParams` updates the schedule only for models that have not yet started (`emissionState` is stored per model). An already-started model whose schedule was drained — or permanently zeroed out after hitting `maxEpochs` — cannot be restored via `setEmissionParams` and requires upgrading `DinEmission` through its ProxyAdmin (or redeploying its task contracts).
+- **Fix:** once the cause is fixed, adjust the schedule with `setEmissionParams`. The new decay rate, epoch length and epoch cap apply to every model from its next funding; a new starting amount applies only to models that haven't started. A model whose emission has run out (drained, or zeroed after reaching `maxEpochs`) can't be revived this way: that needs a `DinEmission` upgrade through its ProxyAdmin, or redeploying its task contracts.
 - Never use `retireFaucet` as a quick stop: it is permanent.
 
 ## Emergency levers
@@ -173,7 +173,7 @@ These are the on-chain actions the team can take today on `develop`'s contracts.
 | Disable a model | `DINModelRegistry.disableModel` | Blocks manifest updates, emission funding and new rounds; the round in progress finishes | Yes, `enableModel` |
 | Freeze an address | `DinValidatorStake.blacklistValidator` | The address can't stake, unstake, claim unstaked tokens or register in new rounds; jailing it in an in-flight round reverts and can stall that round | Yes, `unblacklistValidator` |
 | Change penalty settings | `DinValidatorStake.setS5GlobalParams`, `setS5RecidivismParams`, `setMinStake`, `setUnbondingPeriod` | Adjusts penalties and stake rules; `setS5GlobalParams(0, 0)` switches the cross-model escalation off | Yes |
-| Change emission | `DinEmission.setEmissionParams` | Updates the per-round emission schedule for unstarted models only (already-started per-model `emissionState` is unchanged) | Yes |
+| Change emission | `DinEmission.setEmissionParams` | Changes the decay rate, epoch length and epoch cap for all models from their next funding; a new starting amount applies only to models that haven't started. Can't revive a model whose emission has run out. | Yes |
 | Change the pool split | `DINTaskAuditor.setRewardSplit` (model owner) | Changes who receives each round's pool. #340 moves the split to the protocol before the public testnet. | Yes |
 | Upgrade a platform contract | The contract's ProxyAdmin | Replaces the contract's code after a reviewed fix | Yes, by another upgrade |
 | Move control to a safe key | `transferOwnership` on each contract and ProxyAdmin | Hands control to a new owner address | Only by the new owner |
