@@ -113,12 +113,12 @@ contract SlashingHandler is Test {
         (, uint256 pendingWithdrawals, uint64 withdrawAvailableAt, , ) = stake.validators(who);
         if (pendingWithdrawals == 0) return;
 
-        // Sometimes claim early (expected to revert and be a no-op), sometimes
-        // warp forward far enough to succeed -- both are valid handler paths.
+        // Even seeds move the clock to the withdrawal deadline. With either
+        // seed parity, skip the claim while the withdrawal is still locked.
         if (warpSeed % 2 == 0) {
             vm.warp(withdrawAvailableAt);
         }
-        if (block.timestamp < withdrawAvailableAt) return;
+        if (vm.getBlockTimestamp() < withdrawAvailableAt) return;
 
         vm.prank(who);
         try stake.claimUnstaked() {

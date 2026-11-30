@@ -289,8 +289,11 @@ contract EmissionTests is Test {
         }
         (uint256 currentEpoch,, uint256 currentEmissionPerGI,) = emission.emissionState(address(auditor));
         assertEq(currentEpoch, 3);
-        // 100 * 0.8^3 = 51.2 DIN → integer: 100 * 8000/10000 * 8000/10000 * 8000/10000
-        uint256 expected = (((INITIAL_EMISSION * DECAY_BPS) / 10_000) * DECAY_BPS / 10_000) * DECAY_BPS / 10_000;
+        // Apply the schedule one epoch at a time, rounding after each step.
+        uint256 expected = INITIAL_EMISSION;
+        for (uint256 epoch = 0; epoch < 3; epoch++) {
+            expected = (expected * DECAY_BPS) / 10_000;
+        }
         assertEq(currentEmissionPerGI, expected);
     }
 
