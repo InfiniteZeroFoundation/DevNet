@@ -118,7 +118,7 @@ contract SlashingHandler is Test {
         if (warpSeed % 2 == 0) {
             vm.warp(withdrawAvailableAt);
         }
-        if (block.timestamp < withdrawAvailableAt) return;
+        if (vm.getBlockTimestamp() < withdrawAvailableAt) return;
 
         vm.prank(who);
         try stake.claimUnstaked() {
