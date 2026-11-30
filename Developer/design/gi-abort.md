@@ -17,23 +17,37 @@ The task contracts are not upgradeable. An abort path only helps models deployed
 ### 2.1 Stall detection
 
 - Add `uint64 giStateChangedAt` to `DINTaskCoordinator` and set it in the existing `_setGIstate` (one extra SSTORE per transition, and `_setGIstate` is already the single place every transition goes through).
-- A GI counts as **stalled** when `block.timestamp >= giStateChangedAt + giAbortTimeout` and the state is neither `GenesisModelCreated`, `GIended` nor `GIaborted`.
+- A GI counts as **stalled** when `block.timestamp >= giStateChangedAt + giAbortTimeout` and the state is between `GIstarted` and `AggregatorsSlashed` inclusive (ordinals 5–27). The setup states (`AwaitingDINTaskAuditorToBeSet` to `GenesisModelCreated`, ordinals 0–4) are never eligible, however long they sit, so `abortGI(0)` always reverts and can't move the coordinator past the `AwaitingGenesisModel` state that `setGenesisModelIpfsHash` requires. GI 0 only ever sits in those setup states, so this keeps it out of the abort path. `GIended` and `GIaborted` are terminal and not eligible either.
 - The timer measures time since the last transition, not since `startGI`. A GI that is still making progress can't be aborted however long it runs, and one that stops anywhere, whether it's owner-driven or a missing reveal quorum, becomes abortable after the timeout.
 
 ### 2.2 `abortGI(gi)`: permissionless
 
 - `abortGI(uint gi)`: `onlyCurrentGI(gi)`, reverts `TC_GINotStalled` unless stalled, then `_setGIstate(GIaborted)` and calls `dinTaskAuditorContract.onGIAborted(gi)`.
 - **New terminal state `GIaborted`, appended after `GIended` (ordinal 29).** Appending, unlike the earlier mid-enum insertions, keeps every existing ordinal stable for `dincli/cli/utils.py`'s mirrors and the subgraph's `GIStateChanged` mapping.
-- `_startGI` accepts `GIaborted` as well as `GenesisModelCreated` / `GIended`, so the model can run GI + 1 straight after an abort. The genesis/global model carries over unchanged, since the aborted GI never produced a new one.
+- `_startGI` accepts `GIaborted` as well as `GenesisModelCreated` / `GIended`, so the model can run GI + 1 straight after an abort.
+
+**Which model the next GI trains on.** The next GI starts from the global model of the **last GI that reached `GIended`**, or from the genesis model if no GI has ended yet. An aborted GI never contributes a model, even if its T2 batch was already finalized. Today `client train` reads T2 batch 0 of exactly `current_GI - 1` ([`client.py`](../../dincli/cli/client.py)), which breaks both ways after an abort: an early abort leaves no T2 batch, so the client silently falls back to genesis and drops every earlier GI's progress, and a late abort (from `T2AggregationDone`, `AuditorsSlashed` or `AggregatorsSlashed`) leaves a finalized CID from a GI that was never completed.
+
+- On-chain, the marker is the auditor's `giAborted[gi]` (§2.3), so the coordinator adds nothing. Every GI below the current one ended either `GIended` or `GIaborted`, because `_startGI` accepts nothing else.
+- In `dincli`, one shared helper resolves the base model: walk `g` down from `current_GI - 1`, skip every `g` with `giAborted[g]`, and use T2 batch 0's `finalCID` of the first GI that wasn't aborted. If the walk reaches 0, use `genesisModelIpfsHash`. It costs one extra view call per consecutive abort. `client train` uses it, and so does any other role that needs the starting model.
+- The local cache file is named after the GI the model came from (`gm_{base_gi}.pt`), not `gm_{current_GI-1}.pt`. The reference client service ([`cache_model_0/services/client.py`](../../cache_model_0/services/client.py)) builds the same `gi-1` path, so it takes the resolved path from `dincli` instead.
 
 ### 2.3 Rewards: refunded to their funders (pull)
 
 `depositRewards` is open to anyone and today records only the pooled `giRewardPool[gi]`. Refunding to funders needs per-funder attribution:
 
-- `DINTaskAuditor.depositRewards` additionally records `rewardDeposits[gi][msg.sender] += amount` (one extra SSTORE per deposit; deposits are rare).
-- `onGIAborted(gi, …)` (`onlyTaskCoordinator`) sets `giAborted[gi] = true`. It doesn't loop over funders or registrants (the auditor slash pass in §2.5 is the only loop, and it's the existing one).
-- `refundAbortedRewards(gi)`: the caller withdraws their own `rewardDeposits[gi][msg.sender]`, which is then zeroed. This is a pull, like `claimReward`, so it stays O(1).
+- `DINTaskAuditor.depositRewards` additionally records `rewardDeposits[gi][msg.sender] += amount` and `giTotalDeposits[gi] += amount` (two extra SSTOREs per deposit; deposits are rare). It also reverts for an aborted GI, since `gi >= GI()` alone would still accept deposits into the current, aborted one.
+- `onGIAborted(gi, …)` (`onlyTaskCoordinator`) sets `giAborted[gi] = true` and snapshots the pool that is left: `abortRefundPool[gi] = giRewardPool[gi]`. It doesn't loop over funders or registrants (the auditor slash pass in §2.5 is the only loop, and it's the existing one).
+- `refundAbortedRewards(gi)`: the caller withdraws `rewardDeposits[gi][msg.sender] * abortRefundPool[gi] / giTotalDeposits[gi]`, and their deposit is then zeroed. This is a pull, like `claimReward`, so it stays O(1).
 - An aborted GI never reaches `settleRewards`, so `claimReward` already reverts for it (`TA_RewardsNotSettled`), and nobody else can claim the pool.
+
+**Upheld disputes before the abort: every funder bears the penalty pro rata.** An upheld test-data dispute already takes `disputePenaltyBps` out of `giRewardPool[gi]` and burns/forwards it (`_upholdTestDataDispute`), so after one, the recorded deposits add up to more than the pool holds. Without a rule, the first funders to withdraw would get their full deposit and the last would find the pool short. So each funder gets back their share of the snapshotted pool, `deposit × abortRefundPool / giTotalDeposits`:
+
+- This matches a GI that ends normally. There the penalty reduces the pool before `settleRewards` splits it, so it reduces the rewards paid out of every funder's money in proportion.
+- Order can't change any entitlement. Both the numerator and the denominator are fixed at abort: deposits into an aborted GI revert, and no dispute penalty can be charged after the abort (§4). Each refund depends only on the caller's own deposit. Floor rounding leaves at most one wei per funder in the auditor.
+- With no upheld dispute, `abortRefundPool == giTotalDeposits` and every funder gets exactly what they deposited.
+- Charging the penalty to the model owner's deposit first was considered and rejected. `depositRewards` is open to anyone, the owner may fund from a different address, and ownership can change, so the owner's deposit can't be identified reliably on-chain. It would also need a second rule for a penalty larger than the owner's deposit.
+- Emission's deposit bears its share too. `reclaimAborted` burns what it gets back, which is the deposit less its share of the penalty, and that share was already burned or forwarded by `_burnAndForward`.
 
 **The refund is in whatever token the pool holds.** For 2.0 that is DIN (**2.0-only**). After 2.0 the fee pool holds the deployment's fee token (the native currency's wrapped form, e.g. WETH on Optimism), so `refundAbortedRewards` returns that token, and the funder is the model owner (or whoever else paid the fee). The mechanism is the same; only the token address changes, which is why the refund reads the pool's token rather than assuming DIN.
 
@@ -57,9 +71,21 @@ The task contracts are not upgradeable. An abort path only helps models deployed
 
 Validators can only cause a stall in the T1/T2 reveal phases. Evaluation tolerates non-votes, and every other transition is owner-driven. So:
 
-- **Stalled in `T1AggregationRevealStarted` / `T2AggregationRevealStarted`:** `abortGI` applies the existing S2 liveness slash (`AGG_T1_NO_SUBMISSION` / `AGG_T2_NO_SUBMISSION`, `s2SlashFractionBps`) to every assigned aggregator in that tier's batches who did not reveal. It reuses the per-batch S2 loop already in `slashAggregators`, factored into an internal helper that both call. These slashes feed the per-slasher and global S5 rings as usual. There's no `BAD_CONSENSUS` slash, because no consensus was ever reached.
-- **Stalled anywhere else:** no slashing. The stall is the owner's inaction, and nobody else is at fault. The owner pays through the delay and the lost GI, and their deposit comes back to them, so there is no gain in stalling on purpose.
-- **Auditors (decided in review): if the GI had reached `LMSevaluationClosed` before it stalled, auditors who didn't reveal get S1 on abort.** The policy says non-revealers are penalised, and by `LMSevaluationClosed` the evaluation is final (`finalizeEvaluation` has set each median), so the existing auditor slash pass applies unchanged. Implementation: move the body of `DINTaskAuditor.slashAuditors` into an internal helper that both `slashAuditors` and `onGIAborted` call; `abortGI` reads the state before setting `GIaborted` and passes `slashAuditors = (state >= LMSevaluationClosed)` to `onGIAborted`. The loop and the slash logic are already in the auditor (2,286 B margin, §3), so the coordinator only adds one comparison and an argument. Reusing the whole pass also applies S3 where it's enabled, which is the existing rule. A GI that stalls before `LMSevaluationClosed` runs no auditor slashing: evaluation never closed, so nobody's vote can be judged missing yet.
+The rule is that every fault already on record when the GI aborts is penalised **once**, under the existing rules, and nothing else is. A missed reveal is on record once its reveal window has opened. The stall itself is never a fault: only an owner can cause a stall outside the reveal phases, so an owner-caused stall slashes nobody for the stall. The owner pays through the delay and the lost GI, and gets their deposit back less any dispute penalty, so stalling on purpose gains nothing. Validators can only cause a stall in the T1/T2 reveal phases, because evaluation tolerates non-votes.
+
+**Aggregators.** `abortGI` runs an aggregator pass only if the regular one hasn't run yet, i.e. the state before the abort is below `AggregatorsSlashed`. The pass reuses `_slashBatch`, the per-batch body that `slashAggregators` already shares between T1 and T2, and goes tier by tier:
+
+| Tier's position at abort | What the abort pass does for that tier |
+|---|---|
+| Finalized (T1 from `T1AggregationDone`, T2 from `T2AggregationDone`) | The full existing rule: S2 (`AGG_T*_NO_SUBMISSION`, `s2SlashFractionBps`) for every assigned aggregator who didn't reveal, and `BAD_CONSENSUS` for a revealer whose CID differs from `finalCID`. |
+| In reveal and unfinalized (`T1AggregationRevealStarted` / `T2AggregationRevealStarted`), i.e. the tier that stalled | S2 only for aggregators who didn't reveal. No `BAD_CONSENSUS`, since no consensus was reached. `_slashBatch` skips `BAD_CONSENSUS` when `finalCID == 0`, which a finalized batch never has. |
+| Still in commit (`T1AggregationStarted` / `T2AggregationStarted`) or not reached | Nothing. Reveal never opened, so nobody has missed one. |
+
+So the two-of-three case is covered: if T1 finalized with 2 of 3 reveals and T2 then stalls in reveal, the T1 non-revealer gets S2 from the T1 pass and the T2 non-revealers get S2 from the T2 pass. Each penalty is applied once. A GI aborted from `AggregatorsSlashed` has already had the regular pass, so the abort adds no aggregator slash, and an aborted GI can't be aborted or slashed again. The slashes feed the per-slasher and global S5 rings as usual.
+
+**Auditors (decided in review).** `abortGI` runs the existing auditor pass (S1 for non-revealers, and S3 where it's enabled) only if the state before the abort is from `LMSevaluationClosed` up to, but not including, `AuditorsSlashed`. By `LMSevaluationClosed` the evaluation is final (`finalizeEvaluation` has set each median), so the pass applies unchanged. From `AuditorsSlashed` onward the regular pass has already run, so running it again would penalise the same auditors twice and double-count them in S5; the abort skips it. Before `LMSevaluationClosed` evaluation never closed, so nobody's vote can be judged missing yet and no auditor is slashed.
+
+Implementation: move the body of `DINTaskAuditor.slashAuditors` into an internal helper that both `slashAuditors` and `onGIAborted` call. `abortGI` reads the state before setting `GIaborted` and passes `slashAuditors = (state >= LMSevaluationClosed && state < AuditorsSlashed)` to `onGIAborted`. The loop and the slash logic are already in the auditor (2,286 B margin, §3), so the coordinator adds two comparisons and an argument. The aggregator side calls the same tier loop as `slashAggregators`, with per-tier conditions.
 
 ### 2.6 Timeout value
 
@@ -72,7 +98,7 @@ Testnet default (agreed in review): **`giAbortTimeout` = 3 days**. It's an owner
 | `DINTaskCoordinator` | 23,534 B | 1,042 B | 18 B |
 | `DINTaskAuditor` | 22,290 B | 2,286 B | 1,262 B |
 
-The coordinator is already in the gate's warn band and only 18 B above its fail line, so it has effectively no room for anything new. Rough cost on the coordinator: `giStateChangedAt` and its write, `abortGI`, the timeout setter with bounds, three new errors, the `_startGI` and `releaseGIRegistrationSlots` condition changes, the stalled-tier S2 call and the auditor-slash flag come to an **estimated 500–800 B**, well past the fail line. The auditor side (`rewardDeposits`, `onGIAborted` with the shared slash helper, `refundAbortedRewards`) is roughly 300–450 B, which fits.
+The coordinator is already in the gate's warn band and only 18 B above its fail line, so it has effectively no room for anything new. Rough cost on the coordinator: `giStateChangedAt` and its write, `abortGI`, the timeout setter with bounds, three new errors, the `_startGI` and `releaseGIRegistrationSlots` condition changes, the abort-time aggregator pass with its per-tier conditions, the `finalCID == 0` check in `_slashBatch` and the auditor-slash flag come to an **estimated 500–800 B**, well past the fail line. The auditor side (`rewardDeposits`, `giTotalDeposits`, the refund snapshot, `onGIAborted` with the shared slash helper, `refundAbortedRewards`, and the aborted-GI checks in `depositRewards` and the dispute paths) is roughly 400–550 B, which fits.
 
 **Sequencing:** the T1/T2 dedup on `DINTaskCoordinator` ([#201](https://github.com/InfiniteZeroFoundation/DevNet/issues/201) Part A) has to land first, then the abort. The biggest candidate is deduplicating the T1/T2 paths: `commitT*`, `revealT*` and `finalizeT*Aggregation` are near-identical per tier. One tier-parameterised internal each (the `TierKind` enum already exists for the commit hash) should save well over 1 KB. That also leaves room for [#194](https://github.com/InfiniteZeroFoundation/DevNet/issues/194) and the #201 Part B slash reason, which add coordinator code too.
 
@@ -80,7 +106,7 @@ The coordinator is already in the gate's warn band and only 18 B above its fail 
 
 - **Skipping a single stuck batch and continuing the GI.** This was rejected as the default. T2 combines every T1 result, so continuing without one batch changes the model, and it needs its own rules for rewards and disputes. A full abort is simpler and matches the decided policy.
 - **Who pays gas for an abort.** Nobody is reimbursed. Funders and blocked validators have the incentive to call it themselves.
-- **Disputes open at abort time.** Bonds of disputes still active when the GI aborts are returned to the challengers. Nobody adjudicates, and since the challenger isn't at fault, the bond shouldn't be forfeited. This needs a check in the dispute paths during implementation.
+- **Disputes open at abort time.** Bonds of disputes still active when the GI aborts are returned to the challengers. Nobody adjudicates, and since the challenger isn't at fault, the bond shouldn't be forfeited. No dispute penalty is charged to the pool after the abort either, including through dispute expiry, so the refund snapshot in §2.3 stays final. This needs a check in the dispute paths during implementation.
 
 ## 5. Review answers (Abraham, PR #337, 2026-11-29)
 
@@ -91,18 +117,33 @@ The coordinator is already in the gate's warn band and only 18 B above its fail 
 
 Added after review: the refund returns whatever token the pool holds, with the DIN pool and the emission refund marked 2.0-only and `reclaimAborted` to be reworked for the validator-only pool (§2.3); owner-caused stalls under fees are an open question for #340 B (§2.3).
 
+Changes after Santiago's review (PR #337, 2026-11-30):
+
+1. Refunds after an upheld dispute are pro rata from a pool snapshotted at abort, so withdrawal order can't change any entitlement (§2.3).
+2. The abort-time auditor pass runs only from `LMSevaluationClosed` up to, but not including, `AuditorsSlashed`, so it never repeats the regular pass (§2.5).
+3. The next GI trains on the last `GIended` GI's model, with genesis as the fallback (§2.2).
+4. Only `GIstarted` through `AggregatorsSlashed` are abortable, so setup states and GI 0 never are (§2.1).
+5. The aggregator abort pass covers missed reveals in finalized tiers as well as in the stalled reveal tier, once each (§2.5).
+
 ## Verification plan (for the implementation PR)
 
 - Unit tests:
-  - abort reverts before the timeout and succeeds after it, from each stallable state
+  - abort reverts before the timeout and succeeds after it, from each stallable state (`GIstarted` through `AggregatorsSlashed`)
+  - setup states (`AwaitingDINTaskAuditorToBeSet` through `GenesisModelCreated`) stay ineligible after the timeout, and `abortGI(0)` reverts
   - no early abort right after a transition
   - `startGI(gi + 1)` works after an abort
-  - each funder gets back exactly what they deposited, and a second refund reverts
+  - with no upheld dispute, each funder gets back exactly what they deposited, and a second refund reverts
+  - an upheld test-data dispute followed by an abort, with two funders (the model owner and `DinEmission`): each refund is `deposit × abortRefundPool / giTotalDeposits`, the refunds add up to no more than the auditor's balance for the GI, and both withdrawal orders give each funder the same amount
+  - `depositRewards` into an aborted GI reverts, and a dispute resolved or expired after the abort returns the bond and charges no penalty
   - `DinEmission.reclaimAborted` burns exactly the emission deposited for the aborted GI (total supply drops by that amount, treasury unchanged)
   - `claimReward` reverts for the aborted GI
   - slots are released by a non-owner
-  - stalled-tier non-revealers are S2-slashed and revealers are not
-  - aborting at or after `LMSevaluationClosed` S1-slashes auditors who didn't reveal and not those who did; aborting before it slashes no auditor
+  - stalled-tier non-revealers are S2-slashed and revealers are not, with no `BAD_CONSENSUS` in the stalled tier
+  - T1 finalized with 2 of 3 reveals, then T2 stalls in reveal: the T1 non-revealer and the T2 non-revealers each get exactly one S2
+  - aborting from `T2AggregationDone` applies the full regular rule to both tiers; aborting from `AggregatorsSlashed` adds no aggregator slash
+  - aborting from `LMSevaluationClosed` up to `T2AggregationDone` S1-slashes auditors who didn't reveal and not those who did; aborting before it slashes no auditor
+  - a late abort (from `AuditorsSlashed` or `AggregatorsSlashed`) leaves the earlier penalties and the S5 counts unchanged
   - S5 rings count the abort slashes
 - Add an adversarial scenario to `P3Adversarial.t.sol`: 2 of 3 T1 aggregators withhold reveals, the GI aborts after the timeout, the next GI runs.
+- `dincli` base-model selection (mocked chain): after an early abort (no T2 batch), a late abort (finalized T2 CID present) and two consecutive aborts, the CID used for training is the last `GIended` GI's model, and genesis when no GI has ended yet.
 - Contract size gate in CI, and `dincli`: a `model-owner gi abort` (or any-role) command plus the `GIaborted` state in `dincli/cli/utils.py`.
