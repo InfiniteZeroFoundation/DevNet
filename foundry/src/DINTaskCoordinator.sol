@@ -429,8 +429,10 @@ contract DINTaskCoordinator is Ownable, ReentrancyGuardTransient {
             if (floorMin > 0 && stake < floorMin)
                 revert TC_StakeBelowModelFloor();
             if (capPerUnit > 0) {
-                uint256 maxAllowed = (stake /
-                    dinvalidatorStakeContract.minStake()) * capPerUnit;
+                // Deliberate floor-division: the cap scales per whole
+                // minStake() unit of stake, not a continuous fraction of it.
+                // forge-lint: disable-next-line(divide-before-multiply)
+                uint256 maxAllowed = (stake / dinvalidatorStakeContract.minStake()) * capPerUnit;
                 if (dinvalidatorStakeContract.activeRegistrationCount(msg.sender) >= maxAllowed)
                     revert TC_ConcurrentRegistrationCapReached();
             }
@@ -1445,6 +1447,9 @@ contract DINTaskCoordinator is Ownable, ReentrancyGuardTransient {
             finalizedAt = tier2FinalizedAt[_GI][batchId];
         }
         if (!finalized) revert TC_BatchNotFinalized();
+        // disputeWindow is DAO-settable (1 day default); a few seconds of
+        // validator timestamp drift at the boundary is immaterial here.
+        // forge-lint: disable-next-line(block-timestamp)
         if (block.timestamp > finalizedAt + disputeWindow) {
             revert TC_DisputeWindowClosed();
         }
@@ -1747,6 +1752,9 @@ contract DINTaskCoordinator is Ownable, ReentrancyGuardTransient {
         Dispute storage d = disputes[_GI][tierKind][batchId];
         if (!(d.resolved && d.upheld)) revert TC_DisputeNotAwaitingRecomputation();
         if (d.finalized) revert TC_DisputeAlreadyFinalized();
+        // resolutionWindow is DAO-settable (2 days default); same
+        // bounded-drift reasoning as the dispute window check above.
+        // forge-lint: disable-next-line(block-timestamp)
         if (block.timestamp <= d.resolutionDeadline) revert TC_ResolutionWindowOpen();
 
         d.finalized = true;

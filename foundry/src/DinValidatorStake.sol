@@ -367,6 +367,9 @@ contract DinValidatorStake is
         if (perSlasherHit || (s5GlobalThreshold != 0 && globalCount >= s5GlobalThreshold)) {
             // Escalate: full MIN_STAKE slash + jail.
             uint256 escalatedAmount = _applySlash(validator, MIN_STAKE, "S5_RECIDIVISM");
+            // casting to 'uint64' is safe because setS5RecidivismParams bounds
+            // jailDuration to type(uint64).max before it reaches storage.
+            // forge-lint: disable-next-line(unsafe-typecast)
             _jailInternal(validator, uint64(s5JailDuration), "S5_RECIDIVISM");
             if (perSlasherHit) {
                 emit ValidatorEscalatedS5(validator, escalatedAmount, giIndex, msg.sender);
@@ -454,6 +457,9 @@ contract DinValidatorStake is
 
         uint256 pendingAmount = validator.pendingWithdrawals;
         if (pendingAmount == 0) revert NoPendingWithdrawal();
+        // A validator-controlled few seconds of drift against the
+        // UNBONDING_PERIOD (7 days by default) window is immaterial here.
+        // forge-lint: disable-next-line(block-timestamp)
         if (block.timestamp < validator.withdrawAvailableAt) {
             revert WithdrawalNotReady();
         }
@@ -486,6 +492,10 @@ contract DinValidatorStake is
             revert ValidatorNotBlacklisted();
         }
 
+        // jailedUntil is set by jailValidator()/escalation with day-scale
+        // durations in practice; a few seconds of validator timestamp drift
+        // around the boundary only misclassifies status for that long.
+        // forge-lint: disable-next-line(block-timestamp)
         if (info.jailedUntil > block.timestamp) {
             info.status = ValidatorStatus.Jailed;
         } else {
@@ -591,6 +601,9 @@ contract DinValidatorStake is
     function reactivate() external nonReentrant {
         ValidatorInfo storage v = validators[msg.sender];
         if (v.status != ValidatorStatus.Jailed) revert NotJailed();
+        // Same bounded-drift reasoning as claimUnstaked above: a few seconds
+        // of validator timestamp manipulation isn't a meaningful early-exit.
+        // forge-lint: disable-next-line(block-timestamp)
         if (block.timestamp < v.jailedUntil) revert JailPeriodNotExpired();
         if (v.activeStake < MIN_STAKE) revert StakeBelowFloor();
         v.jailedUntil = 0;
@@ -650,13 +663,19 @@ contract DinValidatorStake is
     /// @param threshold Number of partial slashes within the window that
     ///        triggers escalation. Must be > 0 and <= window.
     /// @param jailDuration Jail duration in seconds applied on escalation.
+    ///        Bounded to uint64 so `_jailInternal`'s cast (issue No. 321) can't truncate.
     function setS5RecidivismParams(
         uint256 window,
         uint256 threshold,
         uint256 jailDuration
     ) external onlyOwner {
-        if (window == 0 || threshold == 0 || threshold > window || jailDuration == 0)
-            revert InvalidS5Params();
+        if (
+            window == 0 ||
+            threshold == 0 ||
+            threshold > window ||
+            jailDuration == 0 ||
+            jailDuration > type(uint64).max
+        ) revert InvalidS5Params();
         s5RecidivismWindow = window;
         s5RecidivismThreshold = threshold;
         s5JailDuration = jailDuration;
@@ -845,6 +864,8 @@ contract DinValidatorStake is
 
         if (
             status == ValidatorStatus.Jailed &&
+            // Same bounded-drift reasoning as unblacklistValidator above.
+            // forge-lint: disable-next-line(block-timestamp)
             validator.jailedUntil > block.timestamp
         ) {
             return;

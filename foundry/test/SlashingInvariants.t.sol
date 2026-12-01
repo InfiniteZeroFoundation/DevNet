@@ -545,6 +545,10 @@ contract SlashingInvariantsTest is StdInvariant, Test {
         // threshold > window should revert
         vm.expectRevert(DinValidatorStake.InvalidS5Params.selector);
         stake.setS5RecidivismParams(3, 5, 7 days);
+        // jailDuration above uint64 max should revert (issue No. 321: bounds
+        // the value before it's cast to uint64 in slashPartial)
+        vm.expectRevert(DinValidatorStake.InvalidS5Params.selector);
+        stake.setS5RecidivismParams(10, 5, uint256(type(uint64).max) + 1);
         // valid should succeed
         stake.setS5RecidivismParams(10, 5, 14 days);
         assertEq(stake.s5RecidivismWindow(), 10);
