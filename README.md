@@ -89,6 +89,8 @@ Found a security issue? Please don't open a public issue. See our [security poli
 
 - 📄 [White Paper](https://github.com/InfiniteZeroFoundation/White-Paper)
 - 📊 [Impact and traction](IMPACT.md)
+- 🏛️ [How decisions are made](GOVERNANCE.md) · [Code of Conduct](CODE_OF_CONDUCT.md)
+- 🤝 [Ways to help, with or without code](SUPPORT.md)
 - ❤️ [Support the network on Giveth](https://giveth.io/project/infinitezero-network)
 - ✉️ [Partnerships and grants](mailto:abrahamnash@protonmail.com)
 
