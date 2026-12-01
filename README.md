@@ -92,7 +92,10 @@ Found a security issue? Please don't open a public issue. See our [security poli
 - 🏛️ [How decisions are made](GOVERNANCE.md) · [Code of Conduct](CODE_OF_CONDUCT.md)
 - 🤝 [Ways to help, with or without code](SUPPORT.md)
 - ❤️ [Support the network on Giveth](https://giveth.io/project/infinitezero-network)
+- 💧 [Stream support on Drips](https://www.drips.network/app/projects/github/InfiniteZeroFoundation/DevNet)
 - ✉️ [Partnerships and grants](mailto:abrahamnash@protonmail.com)
+
+<a href="https://www.drips.network/app/projects/github/InfiniteZeroFoundation/DevNet" target="_blank"><img src="https://www.drips.network/api/embed/project/https%3A%2F%2Fgithub.com%2FInfiniteZeroFoundation%2FDevNet/support.png?background=light&style=drips&text=me&stat=none" alt="Support DevNet on drips.network" height="32"></a>
 
 If you use this software in research, please cite it using the **"Cite this repository"** button on the right.
 
