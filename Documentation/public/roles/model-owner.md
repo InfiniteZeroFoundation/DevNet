@@ -24,7 +24,7 @@ dincli model-owner deploy task-auditor --artifact foundry/out/DINTaskAuditor.sol
 | `--model-id <model_id>` | No | The ID `DINModelRegistry` will assign at approval; fixed in the contract. The coordinator defaults to `DINModelRegistry.totalModels()` (the ID the next approval assigns, with a warning that this only holds if no other request is approved first). The auditor defaults to the coordinator's `modelId()` and refuses any other value |
 | `--taskCoordinator <address>` | No | Coordinator to pair the auditor with. Defaults to `<NETWORK>_DINTaskCoordinator_Contract_Address` in `.env` |
 
-Both deploys also set the platform `DinToken` on the new contract (`setDinToken`), which reward deposits, claims and dispute bonds need. The auditor deploy then links the auditor to the coordinator.
+Both deploys also set the platform `DinToken` on the new contract (`setDinToken`), which GI pool deposits, withdrawals and dispute bonds need. The auditor deploy then links the auditor to the coordinator.
 
 Before deploying, set the platform `stake` and `token` addresses in this network's `din_info.json`, and `registry` too for the current auditor, which takes the registry as an immutable constructor argument. The auditor deploy also refuses a coordinator from a different contract generation (`taskProtocolVersion()`; the current pair is version `1`), because pairing is one-shot. Released legacy Hardhat artifacts can still be deployed, but they don't get the guard that stops a disabled model from starting new GIs. Agree the anticipated ID with the DIN-Representative; the registry assigns the authoritative ID at approval. See the [model workflow](../workflows/model-workflow.md) for registration and deployment requirements.
 
@@ -182,17 +182,17 @@ The bulk of the work happens in repeating cycles called Global Iterations. Follo
 
 ### Step 1 — Fund and Start GI
 
-Each GI pays clients, auditors and aggregators from its reward pool, and `gi start` refuses a GI whose pool is empty. Fund it first, from your own DIN or from the protocol emission schedule:
+Each GI pays eligible participants from its pool, and `gi start` refuses a GI whose pool is empty. In DevNet 2.0, fund the DIN-denominated pool with your fee or from the protocol issuance schedule; client share is set to 0% at launch. This is an interim arrangement: after 2.0, fees move to the chain's native currency and DIN is reserved for staking and issuance.
 
 ```bash
-# Deposit DIN into a GI's reward pool (approves, then deposits)
+# Deposit DIN into a GI pool (approves, then deposits)
 dincli model-owner rewards deposit <model_id> --amount <din_amount> [--gi <gi_index>]
 
 # Or fund it from the DinEmission schedule
 dincli model-owner rewards fund-emission <model_id> [--gi <gi_index>]
 ```
 
-`--gi` defaults to the next GI. The current GI can be topped up until `gi end` settles its rewards; after that both commands refuse it, since a later deposit would never be paid out. Buy DIN with `dincli dintoken buy <eth_amount>`.
+`--gi` defaults to the next GI. The current GI can be topped up until `gi end` settles its pool; after that both commands refuse it, since a later deposit would never be paid out. Buy DIN with `dincli dintoken buy <eth_amount>`.
 
 ```bash
 dincli model-owner gi start <model_id> [--gi <gi_index>] [--threshold <threshold>]
@@ -382,7 +382,7 @@ dincli model-owner slash auditors <model_id> [--gi <gi_index>]
 dincli model-owner slash aggregators <model_id> [--gi <gi_index>]
 ```
 
-**End the GI** — finalize the iteration and settle its reward pool:
+**End the GI** — finalize the iteration and settle its pool:
 
 ```bash
 dincli model-owner gi end <model_id> [--gi <gi_index>]
@@ -392,9 +392,9 @@ dincli model-owner gi end <model_id> [--gi <gi_index>]
 
 ---
 
-### Step 8 — Rewards and Registration Slots
+### Step 8 — GI Pool Shares and Registration Slots
 
-Once the GI has ended, each participant claims and withdraws its own share (`dincli rewards claim <model_id> --gi <gi>`, then `dincli rewards withdraw <model_id>`).
+Once the GI has ended, each eligible participant claims and withdraws its own share (`dincli rewards claim <model_id> --gi <gi>`, then `dincli rewards withdraw <model_id>`). Data owners (clients) receive no share at launch.
 
 Release the ended GI's validator registration slots, once per GI. Until you do, those registrations count against each validator's concurrent-registration cap:
 
@@ -426,7 +426,7 @@ dincli model-owner disputes settle-recomputation <model_id> --gi <gi> --tier t1|
 dincli model-owner disputes expire <model_id> --gi <gi> --tier t1|t2 --batch <batch_id>
 ```
 
-`resolve-test-data` needs the key `create-testdataset --submit` saved, and reveals it only if it reproduces the batch's on-chain commitment (a mismatched reveal would uphold the dispute against you). An upheld test-data dispute takes part of the GI's reward pool as a penalty, but only while the GI's rewards are unsettled. `gi end` settles them without waiting for open disputes, so resolve or close pending test-data disputes before ending the GI if the penalty is to apply.
+`resolve-test-data` needs the key `create-testdataset --submit` saved, and reveals it only if it reproduces the batch's on-chain commitment (a mismatched reveal would uphold the dispute against you). An upheld test-data dispute takes part of the GI pool as a penalty, but only while the pool is unsettled. `gi end` settles it without waiting for open disputes, so resolve or close pending test-data disputes before ending the GI if the penalty is to apply.
 
 Upholding an aggregation dispute only records the fresh subgroup on-chain. They can't submit a recomputation on-chain, so you coordinate it with them off-chain and call `settle-recomputation` before anyone calls `expire`. After `resolutionDeadline`, anyone can call `expire`, which slashes all three fresh-subgroup members. See [model-workflow.md](../workflows/model-workflow.md#17-disputes) for the full flow.
 

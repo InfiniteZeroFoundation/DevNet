@@ -40,7 +40,7 @@ The checked-in `cache_model_0` artifacts and manifest describe the current refer
 
 The DIN-Representative must approve the model before **any** GI can start. Both start overloads check the registry-assigned ID by auditor address; do not assume the anticipated constructor ID establishes registration. Coordinate ID allocation with the DIN-Representative for correct stake floors.
 
-Disabling a model prevents future GIs, including those with a pre-funded or privately funded pool. An in-flight GI continues through work, slashing, settlement and reward claims. There is no GI abort or new pool refund/recovery path. The guard requires a newly deployed compatible coordinator/auditor pair with canonical registry wiring and reviewed task code; existing deployments remain unchanged. See [kill-switch scope](../../technical/contracts/DINModelRegistry.md#11-kill-switch).
+Disabling a model prevents future GIs, including those with a pre-funded or privately funded pool. An in-flight GI continues through work, slashing, settlement and pool claims. There is no GI abort or new pool refund/recovery path. The guard requires a newly deployed compatible coordinator/auditor pair with canonical registry wiring and reviewed task code; existing deployments remain unchanged. See [kill-switch scope](../../technical/contracts/DINModelRegistry.md#11-kill-switch).
 
 
 # Workflow
@@ -67,7 +67,7 @@ dincli model-owner deploy task-auditor \
     [--model-id <model_id>]
 ```
 
-`--model-id` defaults to the coordinator's `modelId()`, and dincli refuses a value that doesn't match it. The deploy sets the auditor's `DinToken` (reward deposits and claims need it) and links the auditor to the coordinator.
+`--model-id` defaults to the coordinator's `modelId()`, and dincli refuses a value that doesn't match it. The deploy sets the auditor's `DinToken` (GI pool deposits and withdrawals need it) and links the auditor to the coordinator.
 
 dincli will store the taskAuditor contract address in the .env file as `SEPOLIA_OP_DEVNET_<task_coordinator_contract_address>_DINTaskAuditor_Contract_Address` in your local project directory which we call `root_dir`.
 
@@ -261,7 +261,7 @@ dincli dinrep registry approve-manifest-update <request_id>
 
 After the model is registered, the Model Owner can initiate the Federated Learning process. The FL process is organized into Global Iterations (GI) where aggregators, auditors, and clients interact with the protocol.
 
-Each GI pays its participants from a reward pool, and `gi start` refuses a GI whose pool is empty. Fund the next GI first, either by depositing your own DIN or from the protocol emission schedule:
+Each GI pays eligible participants from its pool, and `gi start` refuses a GI whose pool is empty. In DevNet 2.0, the pool is denominated in DIN, funded by the model owner's fee and optionally by issuance; the client share is 0% at launch. This is interim: after 2.0, fees move to the chain's native currency. Fund the next GI first, either by depositing your own DIN or from the protocol issuance schedule:
 
 ```bash
 # deposit DIN (buy some first with `dincli dintoken buy <eth_amount>`)
@@ -610,15 +610,15 @@ dincli task gi show-state <model_id>
 dincli model-owner slash auditors <model_id>
 # slash aggregators
 dincli model-owner slash aggregators <model_id>
-# end global iteration (settles the GI's rewards)
+# end global iteration (settles the GI pool)
 dincli model-owner gi end <model_id>
 ```
 
 The GI is now `GIended`. Fund the next GI (step 9) to start it.
 
-## 16. Claim Rewards and Release Slots - Participants & Model Owner
+## 16. Claim GI Pool Shares and Release Slots - Participants & Model Owner
 
-Ending the GI settles its reward pool. Each client, auditor and aggregator credits its share and then withdraws it:
+Ending the GI settles its pool. Each eligible auditor and aggregator credits its share and then withdraws it. Data owners (clients) receive no share at launch:
 
 ```bash
 # credit your share of a settled GI
@@ -637,7 +637,7 @@ dincli model-owner gi release-slots <model_id> [--gi <gi>]
 
 Both kinds of dispute are bonded: the challenger posts a DIN bond, which is forfeited if the dispute fails.
 
-**Test data.** An auditor of a batch can dispute that batch's test data (for example, it received no key) until the GI's rewards settle at `gi end`:
+**Test data.** An auditor of a batch can dispute that batch's test data (for example, it received no key) until `gi end` settles the GI pool:
 
 ```bash
 # auditor
@@ -648,7 +648,7 @@ dincli model-owner disputes resolve-test-data <model_id> --gi <gi> --batch <batc
 dincli model-owner disputes close-expired <model_id> --gi <gi> --batch <batch_id>
 ```
 
-If the revealed key matches the commitment, the dispute fails and the bond is forfeited. If it doesn't, or the owner never answers (`close-expired`), the dispute is upheld: the bond goes back to the auditor, and the owner must assign new test data with `dincli model-owner disputes reassign-test-data <model_id> --batch <batch_id>`. An upheld dispute also takes part of the GI's reward pool as a penalty, but only while the GI's rewards are unsettled. `gi end` settles them and doesn't wait for open disputes, so if a dispute is upheld after that, the penalty is zero. To make the penalty apply, resolve or close pending test-data disputes before ending the GI.
+If the revealed key matches the commitment, the dispute fails and the bond is forfeited. If it doesn't, or the owner never answers (`close-expired`), the dispute is upheld: the bond goes back to the auditor, and the owner must assign new test data with `dincli model-owner disputes reassign-test-data <model_id> --batch <batch_id>`. An upheld dispute also takes part of the GI pool as a penalty, but only while the pool is unsettled. `gi end` settles it and doesn't wait for open disputes, so if a dispute is upheld after that, the penalty is zero. To make the penalty apply, resolve or close pending test-data disputes before ending the GI.
 
 **Aggregation.** Any active validator can dispute a finalized T1 or T2 batch's CID within the dispute window:
 

@@ -54,17 +54,9 @@ dincli client submit-lm <model_id> [--gi <gi_index>]
 
 ---
 
-### Claim Rewards
+### GI Pool Share at Launch
 
-After the Model Owner ends the GI, credit your share of its reward pool and withdraw it:
-
-```bash
-# Credit your share for an ended GI
-dincli rewards claim <model_id> --gi <gi_index>
-
-# Transfer your whole claimable balance to your wallet
-dincli rewards withdraw <model_id>
-```
+Data owners (clients) receive no share of the GI pool at launch. The `dincli rewards claim` command remains available for roles that are eligible for a pool share.
 
 ---
 
@@ -90,4 +82,4 @@ dincli client lms show-models <model_id> [--gi <gi_index>]
 3. **Train** — Run `train-lms` to train on your data.
 4. **Submit** — Run `submit-lm` to upload the model and record it on-chain.
 5. **Verify** — Run `show-models` to confirm your submission was recorded successfully.
-6. **Claim** — After the GI ends, run `rewards claim` and `rewards withdraw`.
+6. **Pool share** — Data owners receive no share of the GI pool at launch.

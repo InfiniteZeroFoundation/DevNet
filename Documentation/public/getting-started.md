@@ -104,7 +104,7 @@ The system is **verifiable end-to-end**:
 - IPFS ensures reproducible and distributed data availability  
 - Off-chain compute enables scalable ML execution  
 
-> 💡 Trust is shifted from participants to cryptographic enforcement on-chain. Staking exists to add economic enforcement on top of that, but the reward/slashing economics are still under active development — see "Current Devnet Scope" further down this guide — so treat "economic enforcement" as a protocol goal, not yet a fully live guarantee.
+> 💡 Trust is shifted from participants to cryptographic enforcement on-chain. Staking exists to add economic enforcement on top of that, but fee, issuance and slashing parameters are still under active development — see "Current Devnet Scope" further down this guide — so treat "economic enforcement" as a protocol goal, not yet a fully live guarantee.
 
 # 📦 Data Availability Layer (IPFS via Filebase)
 
@@ -182,7 +182,17 @@ The current devnet primarily focuses on:
 * Validation workflows
 * Ethereum-enforced protocol state transitions
 
-Staking, slashing and rewards are part of every Global Iteration: validators stake DIN to register, misbehaving or absent validators are slashed, and each GI pays clients, auditors and aggregators from a reward pool the model owner funds before starting it. After a GI ends, claim your share with `dincli rewards claim <model_id> --gi <gi>` and `dincli rewards withdraw <model_id>`. Reward splits, bond sizes and other economic parameters are not final and may change between devnet phases.
+Validators stake DIN to register, misbehaving or absent validators can be slashed, and each GI has a pool that the model owner funds before starting it. In DevNet 2.0, that pool is funded in DIN by the model owner's fee and may also receive DIN issuance. This is an interim arrangement: after 2.0, fees move to the chain's native currency and DIN remains the staking token, with new DIN entering through issuance. Data owners (clients) receive no share of the GI pool at launch. Eligible validators claim their share after the GI ends with `dincli rewards claim <model_id> --gi <gi>` and `dincli rewards withdraw <model_id>`. Pool splits, bond sizes and other economic parameters may change between devnet phases.
+
+### Terms
+
+| Term | Meaning |
+|---|---|
+| **Fees** | What a model owner pays for a training round. In DevNet 2.0, the fee funds the DIN-denominated GI pool; after 2.0, fees move to the chain's native currency. |
+| **Issuance** | New DIN created on a schedule by the protocol and added to the GI pool in DevNet 2.0. |
+| **Contribution** | The measured work validators do; it determines their share of fees and issuance. |
+| **Gas** | Transaction costs paid to the chain in its native currency, separate from protocol fees. |
+| **Slashing** | A penalty on stake for misbehaviour; it is separate from fees and issuance. |
 
 ---
 
@@ -417,7 +427,7 @@ dincli aggregator reveal-t2 0
 
 > ⚠️ Aggregation is commit-then-reveal: a commit that is never revealed is slashed like a missed submission. Reveal from the same machine you committed from; the salt is cached locally.
 
-### Step 9: Claim your reward (once state = `GIended`)
+### Step 9: Claim your GI pool share (once state = `GIended`)
 
 ```bash
 # credit your share of GI <gi> (the GI you took part in), then withdraw it
@@ -513,7 +523,7 @@ dincli auditor lms-evaluation reveal 0
 
 > ⚠️ Scoring is commit-then-reveal: a commit that is never revealed is slashed as a missed vote. Reveal from the same machine you committed from; the salt is cached locally.
 
-### Step 8: Claim your reward (once state = `GIended`)
+### Step 8: Claim your GI pool share (once state = `GIended`)
 
 ```bash
 # credit your share of GI <gi> (the GI you took part in), then withdraw it
@@ -645,13 +655,9 @@ dincli client submit-lm 0
 dincli client lms show-models 0
 ```
 
-### Step 4: Claim your reward (once state = `GIended`)
+### Step 4: Client pool share at launch
 
-```bash
-# credit your share of GI <gi> (the GI you took part in), then withdraw it
-dincli rewards claim 0 --gi <gi>
-dincli rewards withdraw 0
-```
+Data owners (clients) receive no share of the GI pool at launch, so there is no client claim step.
 
 ---
 
