@@ -1,7 +1,7 @@
 # Privacy design: local-model encryption, DP placement, and the IZP floor
 
 **Status:** open PR for review by Umer and Abraham. Merge after the design is agreed and the follow-up issues are triaged.
-**Last checked against `origin/develop` @ `d0ee459` (2026-11-30; §3 re-checked 2026-12-03 after review of `afa777b`).**
+**Last checked against `origin/develop` @ `d0ee459` (2026-11-30; §1, §3 re-checked 2026-12-04 after the second review of `21625aa`).**
 **Related:** #299 (DP default), #166 (testnet readiness), #340 (validator income rule), #279 (closed — DP fixes), #154 (adversarial suite). Follow-up issues: #393–#399.
 
 ## 0. Why this exists
@@ -27,7 +27,8 @@ Encryption and DP solve different halves of confidentiality:
 
 | Control | Protects against | Does **not** protect against |
 |---|---|---|
-| Encrypt local models / T1 aggregates | Everyone except the recipients: every validator **registered** for the GI, plus the model owner (§3.2) | A malicious recipient who copies and leaks a model — also untraceable |
+| Encrypt local models | Everyone except the recipients: every auditor and aggregator **registered** for the GI, plus the model owner (§3.2) | A malicious recipient who copies and leaks a model — also untraceable |
+| Encrypt T1 aggregates | Everyone except the recipients: every aggregator **registered** for the GI, plus the model owner (§3.3) | A malicious aggregator who copies and leaks a T1 aggregate — also untraceable |
 | Differential privacy | The validators and the published global model | Nothing about the network/integrity side |
 
 So encryption alone is not enough for sensitive data; DP alone does not stop plaintext models being downloaded by non-validators. Sensitive data needs **both**.
@@ -76,6 +77,10 @@ On-chain per-client-per-validator key storage is rejected: clients × validators
 
 Nobody holds a T1 or T2 seat at submission time. Registration closes at state 9 and the client submits at state 10. T1 and T2 seats are assigned at state 19 (`autoCreateTier1AndTier2`). The seed they come from is `aggSeed`, locked after LMS evaluation closes. So the registered pool is the narrowest set a client can encrypt to when it submits. It includes future T2 members, the reserve and unseated registrants. §1 records that as the audience.
 
+**Key readiness and versioning (v1).** Every recipient must have a non-empty X25519 key registered on `DinValidatorStake` (`getEncryptionKey`, `DinValidatorStake.sol:569-643`) before its registration window closes: aggregators by `DINaggregatorsRegistrationClosed` (state 7) and auditors by `DINauditorsRegistrationClosed` (state 9). The model owner's key must also be present by state 9. `dincli` snapshots the recipient key set when registration closes (state 9) and uses that snapshot for every envelope in the GI, so the key a validator has on record at close is the version that applies to the GI; a rotation after state 9 applies to later GIs only (§3.6), and the validator must keep the matching private key to decrypt this GI.
+
+A missing key is a liveness problem, not a privacy one. **LMS must not open (state 10) while any registered recipient or the model owner has no key.** Registration tooling should call `registerEncryptionKey` before `registerDINaggregator`/`registerDINAuditor`; the model owner checks the snapshot before moving to `LMSstarted`, and `dincli` refuses to build or submit an envelope when a recipient key is missing. The current contracts allow a keyless registration and offer no way to remove a registrant, so v1 treats "all registrants keyed" as an admission precondition the owner enforces by not opening LMS; a contract-level gate (require a key at registration, or allow removal) is a follow-up if keyless registration becomes common.
+
 Why not deliver keys only to the assigned seats later:
 
 - liveness: the client must be online again after state 19, with a deadline;
@@ -102,6 +107,10 @@ T1 aggregates are encrypted. That breaks the current consensus rule unless the a
 
 **T2 verification:** for each T1 batch, a T2 aggregator takes the envelope of any aggregator whose revealed hash equals `finalCID`, decrypts it, recomputes the content hash and uses the aggregate only if it matches. If it does not match, it tries another majority aggregator's envelope. A batch fails only if **no** majority aggregator's envelope decrypts to `finalCID`. An aggregator who voted the right hash but published a bad envelope is not caught by `AGG_T1_BAD_CONSENSUS`. That is a junk-envelope case with the same evidence problem as §3.5, and no penalty applies until there is verifiable evidence for it.
 
+**T2 recovery when no envelope is usable.** If T1 has finalized on `finalCID` but none of the winning-hash aggregators' envelopes decrypts to it, T2 has no input. Recovery relies on someone who still holds the plaintext: any T1 aggregator whose revealed hash equals `finalCID` can publish a fresh envelope, and the model owner can also do so after decrypting any valid envelope (the owner is a T1 recipient, above). T2 members verify a replacement by decrypting it and checking the content hash against `finalCID`, so the fallback rests on verifiability, not on trusting the submitter. T2 retries with the first verifiable replacement; if none appears before the resolution deadline, the GI ends through the existing abort path rather than hanging (No. 222).
+
+`settleRecomputation` does **not** publish a replacement envelope: it takes the owner's verdict, uses `finalCID` only to identify which original submitters to slash, and emits `RecomputationSettled`. The replacement envelope is a separate, additive step (upload plus a new CID argument), independent of the dispute path.
+
 The T2 result stays a plaintext CID, published as today.
 
 ### 3.4 Disputes
@@ -116,6 +125,8 @@ Design for it explicitly: an auditor needs a way to prove "this key did not decr
 
 **Rule:** no penalty, for the client or for the auditor, rests on a failed decryption alone. Penalties need evidence the adjudicator can verify. Until that proof exists, an auditor whose slot does not decrypt flags the model and abstains from scoring it, rather than being scored as an outlier. The proof is a precondition for implementing #394 and is tracked there.
 
+**Recording an excused abstention.** An adjudicated decryption failure must be able to cancel the `AUD_NO_VOTE` slash for that one vote without excusing the auditor's other votes. When an auditor presents slot-bound evidence and the model owner upholds it (the owner already adjudicates through the `onlyOwner` dispute resolvers), the contract marks that `(GI, batch, auditor, model)` vote as excused — a per-vote flag set by the owner's verdict, not a blanket exemption. `slashAuditors` then treats a missed vote as excused only when that flag is set for the exact model; any other missed vote still incurs `AUD_NO_VOTE` (`DINTaskAuditor.sol:1433-1469`). Acceptance case for No. 394: with a nonzero S1 penalty, the excused auditor keeps their stake, while an ordinary missed vote on a different model in the same batch still slashes.
+
 ### 3.6 Key rotation and compromise
 
 Rotating an X25519 key protects only **future** GIs. Anything already encrypted to a compromised key stays readable; there is no revoking it after the fact. Test data has the same exposure today.
@@ -125,8 +136,9 @@ Mitigation (follow-up, not v1): a fresh X25519 key per GI (clients use the key r
 ### 3.7 Contract impact
 
 - **Local models:** likely **no contract change** (envelope CID through `submitLocalModel`).
-- **T1 aggregates:** one small change: `revealT1Aggregation` takes the envelope CID and emits it, outside the vote (§3.3). The agreement value stays a `bytes32` content hash, so commit, vote, finalize and slashing logic do not change. It is a `foundry/src` change, so it gets the peer + second-key review; watch the coordinator's EIP-170 margin.
-- **Junk-key abstention (§3.5):** if abstention is recorded on-chain, `DINTaskAuditor` needs a flag. Settle that with the proof.
+- **Key readiness (§3.2):** enforced off-chain by the model owner before opening LMS. A contract gate (require a key at registration, or allow removal of a keyless registrant) is a follow-up, not v1.
+- **T1 aggregates:** one small change: `revealT1Aggregation` takes the envelope CID and emits it, outside the vote (§3.3). The agreement value stays a `bytes32` content hash, so commit, vote, finalize and slashing logic do not change. A T2 replacement envelope (§3.3) is a separate additive setter/argument and does not touch the vote or `settleRecomputation`. It is a `foundry/src` change, so it gets the peer + second-key review; watch the coordinator's EIP-170 margin.
+- **Junk-key abstention (§3.5):** an adjudicated excused vote needs a per-vote flag in `DINTaskAuditor` so `slashAuditors` skips exactly that vote. Settle the flag with the proof.
 
 The envelope needs a version/format marker so `dincli` and services can tell an encrypted envelope from a raw model file; keep that in the manifest/service contract, not on-chain.
 
@@ -188,7 +200,7 @@ Once models are encrypted, central DP after aggregation is attractive because au
 From this doc, in posting order:
 
 1. **#393 — Docs: local models and T1 aggregates are public today** — DevNet 2.0 blocker. Correct `client-onboarding.md`, the whitepaper summary's "encrypted updates"/"secure aggregation"/"privacy default", and state the truth plainly.
-2. **#394 — Encrypt local models** — AES-256-GCM + X25519 envelope on IPFS, recipients = every registered auditor and aggregator + model owner (§3.2); T1 aggregators agree on the plaintext content hash and publish envelopes outside the vote, T2 verifies the decrypted aggregate against `finalCID` (§3.3); junk-key proof that binds the key to the slot, no penalty without it (§3.5); per-GI keys as follow-up.
+2. **#394 — Encrypt local models** — AES-256-GCM + X25519 envelope on IPFS, recipients = every registered auditor and aggregator + model owner (§3.2); key readiness and versioning, with LMS blocked until every recipient and the owner have a key (§3.2); T1 aggregators agree on the plaintext content hash and publish envelopes outside the vote, T2 verifies the decrypted aggregate against `finalCID` (§3.3); a replacement envelope when no winning envelope decrypts, else abort via No. 222 (§3.3); junk-key proof that binds the key to the slot and a per-vote excused abstention, no penalty without evidence (§3.5); per-GI keys as follow-up.
 3. **#395 — Move DP into `dincli`** — reviewed mechanisms after `train`, `custom` escape hatch labelled unverified, `dincli` refuses below the IZP floor.
 4. **#396 — IZP privacy floors by data type + `(ε, δ)` disclosure** — approval check plus `dincli` check; publish mechanism/σ/clip until the accountant exists.
 5. **#397 — Privacy accountant and default `(ε, δ)`** — new issue because #279 is closed; #299 Option 2 points here; ping Tudor again.
@@ -201,7 +213,7 @@ Not new issues: #299 (update Option 2 to point at #397, add the `min_accuracy` w
 
 1. Confirm the recipient set: every registered auditor and aggregator + model owner, for local models; registered aggregators + model owner for T1 aggregates (§3.2, §3.3).
 2. Settle the junk-key proof: it must bind the presented key to the auditor's slot (e.g. shared secret + DLEQ proof); no penalty on a failed decryption alone (§3.5).
-3. Confirm the contract scope: no change for local models; the T1 envelope-CID argument on `revealT1Aggregation` (§3.7); and how the envelope is versioned.
+3. Confirm the contract scope: no change for local models; the T1 envelope-CID argument on `revealT1Aggregation`; the separate T2 replacement-envelope setter; the per-vote excused-abstention flag (§3.7); and how the envelope is versioned. Key readiness stays off-chain for v1 (§3.2).
 4. Agree the testnet data rule wording for #166 (public/synthetic only vs personal-data blockers).
 5. Decide S3 on/off for the cohort (related to #155; affects what auditors can learn).
 6. Name the accountant owner (Tudor has not replied; the 12 Nov deadline passed).
