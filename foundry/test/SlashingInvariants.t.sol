@@ -545,16 +545,49 @@ contract SlashingInvariantsTest is StdInvariant, Test {
         // threshold > window should revert
         vm.expectRevert(DinValidatorStake.InvalidS5Params.selector);
         stake.setS5RecidivismParams(3, 5, 7 days);
-        // jailDuration above uint64 max should revert (issue No. 321: bounds
-        // the value before it's cast to uint64 in slashPartial)
+        // jailDuration above MAX_S5_JAIL_DURATION should revert (issue No. 321:
+        // bounds the value so it can't truncate the uint64 cast or overflow
+        // _jailInternal's block.timestamp + duration on escalation). Read the
+        // bound before expectRevert — stake.MAX_S5_JAIL_DURATION() is itself
+        // an external call and would otherwise consume the "next call" slot.
+        uint256 maxJailDuration = stake.MAX_S5_JAIL_DURATION();
         vm.expectRevert(DinValidatorStake.InvalidS5Params.selector);
-        stake.setS5RecidivismParams(10, 5, uint256(type(uint64).max) + 1);
+        stake.setS5RecidivismParams(10, 5, maxJailDuration + 1);
         // valid should succeed
         stake.setS5RecidivismParams(10, 5, 14 days);
         assertEq(stake.s5RecidivismWindow(), 10);
         assertEq(stake.s5RecidivismThreshold(), 5);
         assertEq(stake.s5JailDuration(), 14 days);
         vm.stopPrank();
+    }
+
+    function test_s5_recidivism_escalation_atMaxJailDuration_doesNotOverflow() public {
+        _setUpSingleValidator(stake.MIN_STAKE() * 20);
+
+        uint256 maxDuration = stake.MAX_S5_JAIL_DURATION();
+        vm.prank(admin);
+        stake.setS5RecidivismParams(5, 3, maxDuration);
+
+        uint256 threshold = stake.s5RecidivismThreshold();
+        uint256 partialAmt = (stake.MIN_STAKE() * 3000) / 10_000; // 30%
+
+        for (uint256 i = 1; i < threshold; i++) {
+            vm.prank(slasher);
+            stake.slashPartial(validator1, partialAmt, "AUD_NO_VOTE", i);
+        }
+
+        // threshold-th call escalates and jails for maxDuration. Before the
+        // issue No. 321 fix this reverted with a uint64 overflow panic in
+        // _jailInternal's block.timestamp + duration.
+        vm.prank(slasher);
+        uint256 escalated = stake.slashPartial(validator1, partialAmt, "AUD_NO_VOTE", threshold);
+        assertEq(escalated, stake.MIN_STAKE(), "at threshold: full MIN_STAKE slashed");
+
+        (, , , uint64 jailedUntil, ) = stake.validators(validator1);
+        // casting to 'uint64' is safe because MAX_S5_JAIL_DURATION (365 days)
+        // is far below type(uint64).max.
+        // forge-lint: disable-next-line(unsafe-typecast)
+        assertEq(jailedUntil, uint64(block.timestamp) + uint64(maxDuration), "jailedUntil set without overflow");
     }
 
     // ─────────────────────────────────────────────────────────────────────

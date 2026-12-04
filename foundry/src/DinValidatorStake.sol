@@ -135,6 +135,11 @@ contract DinValidatorStake is
     uint256 public s5RecidivismThreshold;
     /// @notice Jail duration (seconds) applied on S5 escalation.
     uint256 public s5JailDuration;
+    /// @notice Upper bound accepted for s5JailDuration by setS5RecidivismParams.
+    ///         Keeps `block.timestamp + s5JailDuration` in `_jailInternal` well
+    ///         inside uint64 range for the chain's lifetime, so it can never
+    ///         overflow and revert every S5 escalation (issue No. 321).
+    uint256 public constant MAX_S5_JAIL_DURATION = 365 days;
     /// @dev Per-validator, per-calling-slasher-contract ordered list of GI
     ///      indices at which a partial slash was recorded. Entries older than
     ///      s5RecidivismWindow GIs are trimmed. Namespaced by msg.sender (the
@@ -368,7 +373,9 @@ contract DinValidatorStake is
             // Escalate: full MIN_STAKE slash + jail.
             uint256 escalatedAmount = _applySlash(validator, MIN_STAKE, "S5_RECIDIVISM");
             // casting to 'uint64' is safe because setS5RecidivismParams bounds
-            // jailDuration to type(uint64).max before it reaches storage.
+            // jailDuration to MAX_S5_JAIL_DURATION before it reaches storage,
+            // which also keeps _jailInternal's block.timestamp + duration from
+            // overflowing uint64 on escalation (issue No. 321).
             // forge-lint: disable-next-line(unsafe-typecast)
             _jailInternal(validator, uint64(s5JailDuration), "S5_RECIDIVISM");
             if (perSlasherHit) {
@@ -663,7 +670,9 @@ contract DinValidatorStake is
     /// @param threshold Number of partial slashes within the window that
     ///        triggers escalation. Must be > 0 and <= window.
     /// @param jailDuration Jail duration in seconds applied on escalation.
-    ///        Bounded to uint64 so `_jailInternal`'s cast (issue No. 321) can't truncate.
+    ///        Accepted range is 1 to MAX_S5_JAIL_DURATION (issue No. 321): that
+    ///        keeps `uint64(s5JailDuration)` in `_jailInternal` from truncating,
+    ///        and `block.timestamp + s5JailDuration` there from overflowing.
     function setS5RecidivismParams(
         uint256 window,
         uint256 threshold,
@@ -674,7 +683,7 @@ contract DinValidatorStake is
             threshold == 0 ||
             threshold > window ||
             jailDuration == 0 ||
-            jailDuration > type(uint64).max
+            jailDuration > MAX_S5_JAIL_DURATION
         ) revert InvalidS5Params();
         s5RecidivismWindow = window;
         s5RecidivismThreshold = threshold;

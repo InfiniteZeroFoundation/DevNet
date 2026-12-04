@@ -1447,7 +1447,8 @@ contract DINTaskCoordinator is Ownable, ReentrancyGuardTransient {
             finalizedAt = tier2FinalizedAt[_GI][batchId];
         }
         if (!finalized) revert TC_BatchNotFinalized();
-        // disputeWindow is DAO-settable (1 day default); a few seconds of
+        // disputeWindow is DAO-settable (1 day default); at the default or
+        // similarly long governance-configured windows, a few seconds of
         // validator timestamp drift at the boundary is immaterial here.
         // forge-lint: disable-next-line(block-timestamp)
         if (block.timestamp > finalizedAt + disputeWindow) {
