@@ -26,11 +26,11 @@ The task contracts are not upgradeable. An abort path only helps models deployed
 - **New terminal state `GIaborted`, appended after `GIended` (ordinal 29).** Appending, unlike the earlier mid-enum insertions, keeps every existing ordinal stable for `dincli/cli/utils.py`'s mirrors and the subgraph's `GIStateChanged` mapping.
 - `_startGI` accepts `GIaborted` as well as `GenesisModelCreated` / `GIended`, so the model can run GI + 1 straight after an abort.
 
-**Which model the next GI trains on.** The next GI starts from the global model of the **last GI that reached `GIended`**, or from the genesis model if no GI has ended yet. An aborted GI never contributes a model, even if its T2 batch was already finalized. Today `client train` reads T2 batch 0 of exactly `current_GI - 1` ([`client.py`](../../dincli/cli/client.py)), which breaks both ways after an abort: an early abort leaves no T2 batch, so the client silently falls back to genesis and drops every earlier GI's progress, and a late abort (from `T2AggregationDone`, `AuditorsSlashed` or `AggregatorsSlashed`) leaves a finalized CID from a GI that was never completed.
+**Which model the next GI trains on.** The next GI starts from the global model of the **last GI that reached `GIended`**, or from the genesis model if no GI has ended yet. An aborted GI never contributes a model, even if its T2 batch was already finalized. Today `client train` reads T2 batch 0 of exactly `current_GI - 1` ([`client.py`](../../dincli/cli/client.py)), which breaks both ways after an abort: an early abort can leave no T2 batch, so `getTier2Batch` indexes an empty array and reverts; a late abort (from `T2AggregationDone`, `AuditorsSlashed` or `AggregatorsSlashed`) leaves a finalized CID from a GI that was never completed.
 
-- On-chain, the marker is the auditor's `giAborted[gi]` (§2.3), so the coordinator adds nothing. Every GI below the current one ended either `GIended` or `GIaborted`, because `_startGI` accepts nothing else.
-- In `dincli`, one shared helper resolves the base model: walk `g` down from `current_GI - 1`, skip every `g` with `giAborted[g]`, and use T2 batch 0's `finalCID` of the first GI that wasn't aborted. If the walk reaches 0, use `genesisModelIpfsHash`. It costs one extra view call per consecutive abort. `client train` uses it, and so does any other role that needs the starting model.
-- The local cache file is named after the GI the model came from (`gm_{base_gi}.pt`), not `gm_{current_GI-1}.pt`. The reference client service ([`cache_model_0/services/client.py`](../../cache_model_0/services/client.py)) builds the same `gi-1` path, so it takes the resolved path from `dincli` instead.
+- On-chain, the marker is the auditor's `giAborted[gi]` (§2.3), so no abort flag is added to the coordinator. Every GI below the current one ended either `GIended` or `GIaborted`, because `_startGI` accepts nothing else.
+- In `dincli`, one shared helper resolves the base model: walk `g` down from `current_GI - 1`, skip every `g` with `giAborted[g]`, and use T2 batch 0's `finalCID` from the latest non-aborted GI that has a nonzero CID. Check that the T2 batch exists before calling `getTier2Batch`; today that getter indexes the array and reverts when no T2 batch was created. Add a non-reverting batch-count/presence view for this check. Skip GIs with no batch or a zero CID; if no usable batch is found, use `genesisModelIpfsHash`.
+- The local cache file is named after the GI the model came from (`gm_{base_gi}.pt`), not `gm_{current_GI-1}.pt`. `dincli` downloads the resolved CID to that path and passes the path to the training service. Both bundled services ([`cache_model_0/services/client.py`](../../cache_model_0/services/client.py) and [`cache_model_1/services/client.py`](../../cache_model_1/services/client.py)) must load that supplied path instead of reconstructing `gm_{gi-1}.pt`.
 
 ### 2.3 Rewards: refunded to their funders (pull)
 
@@ -78,7 +78,7 @@ The rule is that every fault already on record when the GI aborts is penalised *
 | Tier's position at abort | What the abort pass does for that tier |
 |---|---|
 | Finalized (T1 from `T1AggregationDone`, T2 from `T2AggregationDone`) | The full existing rule: S2 (`AGG_T*_NO_SUBMISSION`, `s2SlashFractionBps`) for every assigned aggregator who didn't reveal, and `BAD_CONSENSUS` for a revealer whose CID differs from `finalCID`. |
-| In reveal and unfinalized (`T1AggregationRevealStarted` / `T2AggregationRevealStarted`), i.e. the tier that stalled | S2 only for aggregators who didn't reveal. No `BAD_CONSENSUS`, since no consensus was reached. `_slashBatch` skips `BAD_CONSENSUS` when `finalCID == 0`, which a finalized batch never has. |
+| In reveal and unfinalized (`T1AggregationRevealStarted` / `T2AggregationRevealStarted`), i.e. the tier that stalled | S2 only for aggregators who didn't reveal. No `BAD_CONSENSUS`, since no consensus was reached. The abort pass must add an explicit `finalCID == 0` guard before applying `BAD_CONSENSUS`; current `_slashBatch` does not provide this guard, and the new check protects honest revealers in an unfinalized tier. |
 | Still in commit (`T1AggregationStarted` / `T2AggregationStarted`) or not reached | Nothing. Reveal never opened, so nobody has missed one. |
 
 So the two-of-three case is covered: if T1 finalized with 2 of 3 reveals and T2 then stalls in reveal, the T1 non-revealer gets S2 from the T1 pass and the T2 non-revealers get S2 from the T2 pass. Each penalty is applied once. A GI aborted from `AggregatorsSlashed` has already had the regular pass, so the abort adds no aggregator slash, and an aborted GI can't be aborted or slashed again. The slashes feed the per-slasher and global S5 rings as usual.
@@ -98,7 +98,7 @@ Testnet default (agreed in review): **`giAbortTimeout` = 3 days**. It's an owner
 | `DINTaskCoordinator` | 23,534 B | 1,042 B | 18 B |
 | `DINTaskAuditor` | 22,290 B | 2,286 B | 1,262 B |
 
-The coordinator is already in the gate's warn band and only 18 B above its fail line, so it has effectively no room for anything new. Rough cost on the coordinator: `giStateChangedAt` and its write, `abortGI`, the timeout setter with bounds, three new errors, the `_startGI` and `releaseGIRegistrationSlots` condition changes, the abort-time aggregator pass with its per-tier conditions, the `finalCID == 0` check in `_slashBatch` and the auditor-slash flag come to an **estimated 500–800 B**, well past the fail line. The auditor side (`rewardDeposits`, `giTotalDeposits`, the refund snapshot, `onGIAborted` with the shared slash helper, `refundAbortedRewards`, and the aborted-GI checks in `depositRewards` and the dispute paths) is roughly 400–550 B, which fits.
+The coordinator is already in the gate's warn band and only 18 B above its fail line, so it has effectively no room for anything new. Rough cost on the coordinator: `giStateChangedAt` and its write, `abortGI`, the timeout setter with bounds, three new errors, the `_startGI` and `releaseGIRegistrationSlots` condition changes, the abort-time aggregator pass with its per-tier conditions, the `finalCID == 0` check in `_slashBatch`, the non-reverting T2 batch-count view for client model resolution, and the auditor-slash flag come to an **estimated 500–800 B**, well past the fail line. The auditor side (`rewardDeposits`, `giTotalDeposits`, the refund snapshot, `onGIAborted` with the shared slash helper, `refundAbortedRewards`, and the aborted-GI checks in `depositRewards` and the dispute paths) is roughly 400–550 B, which fits.
 
 **Sequencing:** the T1/T2 dedup on `DINTaskCoordinator` ([#201](https://github.com/InfiniteZeroFoundation/DevNet/issues/201) Part A) has to land first, then the abort. The biggest candidate is deduplicating the T1/T2 paths: `commitT*`, `revealT*` and `finalizeT*Aggregation` are near-identical per tier. One tier-parameterised internal each (the `TierKind` enum already exists for the commit hash) should save well over 1 KB. That also leaves room for [#194](https://github.com/InfiniteZeroFoundation/DevNet/issues/194) and the #201 Part B slash reason, which add coordinator code too.
 
@@ -124,6 +124,10 @@ Changes after Santiago's review (PR #337, 2026-11-30):
 3. The next GI trains on the last `GIended` GI's model, with genesis as the fallback (§2.2).
 4. Only `GIstarted` through `AggregatorsSlashed` are abortable, so setup states and GI 0 never are (§2.1).
 5. The aggregator abort pass covers missed reveals in finalized tiers as well as in the stalled reveal tier, once each (§2.5).
+6. `DinEmission.reclaimAborted` burns the full emission deposit when there was no upheld dispute, and only its pro-rata share of the remaining pool after an upheld dispute; the dispute penalty's existing burn/forward is accounted for separately (§2.3).
+7. The late-abort S5 checks distinguish `AuditorsSlashed` (auditor penalties are already counted, but outstanding aggregator penalties are applied once) from `AggregatorsSlashed` (both passes are complete and abort adds no penalties) (§2.5).
+8. Both bundled training services load the resolved model path supplied by `dincli`; the client checks batch presence before reading T2 batch 0, and falls back to genesis for an absent batch or zero CID (§2.2).
+9. The unfinalized-tier `finalCID == 0` guard before `BAD_CONSENSUS` is a required new check, not behavior already present in `_slashBatch` (§2.5).
 
 ## Verification plan (for the implementation PR)
 
@@ -135,15 +139,18 @@ Changes after Santiago's review (PR #337, 2026-11-30):
   - with no upheld dispute, each funder gets back exactly what they deposited, and a second refund reverts
   - an upheld test-data dispute followed by an abort, with two funders (the model owner and `DinEmission`): each refund is `deposit × abortRefundPool / giTotalDeposits`, the refunds add up to no more than the auditor's balance for the GI, and both withdrawal orders give each funder the same amount
   - `depositRewards` into an aborted GI reverts, and a dispute resolved or expired after the abort returns the bond and charges no penalty
-  - `DinEmission.reclaimAborted` burns exactly the emission deposited for the aborted GI (total supply drops by that amount, treasury unchanged)
+  - with no upheld dispute, `DinEmission.reclaimAborted` burns the full emission deposit (total supply drops by that amount, treasury unchanged)
+  - after an upheld dispute, `DinEmission.reclaimAborted` burns only the emission funder's pro-rata share of the remaining snapshotted pool; separately verify the dispute penalty's existing burn/forward and the refund burn
   - `claimReward` reverts for the aborted GI
   - slots are released by a non-owner
   - stalled-tier non-revealers are S2-slashed and revealers are not, with no `BAD_CONSENSUS` in the stalled tier
   - T1 finalized with 2 of 3 reveals, then T2 stalls in reveal: the T1 non-revealer and the T2 non-revealers each get exactly one S2
   - aborting from `T2AggregationDone` applies the full regular rule to both tiers; aborting from `AggregatorsSlashed` adds no aggregator slash
   - aborting from `LMSevaluationClosed` up to `T2AggregationDone` S1-slashes auditors who didn't reveal and not those who did; aborting before it slashes no auditor
-  - a late abort (from `AuditorsSlashed` or `AggregatorsSlashed`) leaves the earlier penalties and the S5 counts unchanged
+  - aborting from `AuditorsSlashed` leaves prior auditor penalties and their S5 entries unchanged, while applying each outstanding aggregator penalty once and recording only those new S5 entries
+  - aborting from `AggregatorsSlashed` adds no auditor or aggregator penalties and leaves both S5 counts unchanged
   - S5 rings count the abort slashes
 - Add an adversarial scenario to `P3Adversarial.t.sol`: 2 of 3 T1 aggregators withhold reveals, the GI aborts after the timeout, the next GI runs.
-- `dincli` base-model selection (mocked chain): after an early abort (no T2 batch), a late abort (finalized T2 CID present) and two consecutive aborts, the CID used for training is the last `GIended` GI's model, and genesis when no GI has ended yet.
+- `dincli` base-model selection (mocked chain): after an early abort (no T2 batch), a late abort (finalized T2 CID present) and two consecutive aborts, the CID used for training is the latest usable model from a non-aborted `GIended` GI, and genesis when none is available; verify the batch-presence check avoids the empty-array revert and handles a zero CID.
+- Both `cache_model_0/services/client.py` and `cache_model_1/services/client.py` load the resolved `gm_{base_gi}.pt` supplied by `dincli`, including after consecutive aborts; assert the actual file loaded, not only the selected CID.
 - Contract size gate in CI, and `dincli`: a `model-owner gi abort` (or any-role) command plus the `GIaborted` state in `dincli/cli/utils.py`.
