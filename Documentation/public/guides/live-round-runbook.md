@@ -29,7 +29,11 @@ run, but note it for the analysis.
 ## 2. Before the day
 
 1. **Install `dincli` from source** at the commit agreed for the event
-   ([setup.md](../setup.md)).
+   ([setup.md](../setup.md)), or run it in the `din-node` container instead
+   (see [Running `dincli` in Docker](#running-dincli-in-docker-din-node)).
+   Either way, every client, auditor and aggregator machine needs **Docker
+   Engine** and a user that can run `docker`: training, evaluation and T1/T2
+   aggregation always run in a `din-worker:dev` container on the host daemon.
 2. **Point at the event network:**
    ```bash
    dincli system configure-network --network sepolia_op_devnet
@@ -45,7 +49,12 @@ run, but note it for the analysis.
    ```
 5. **Warm the worker image and packages.** The first `train-lms` pulls the
    pinned packages (torch is a large download and very slow on a Raspberry
-   Pi). Do it before the session, not during it.
+   Pi). Do it before the session, not during it. Build the image from the repo
+   root:
+   ```bash
+   docker build -f dincli/docker/worker/Dockerfile -t din-worker:dev .
+   ```
+   `preflight.py` does not check Docker, so confirm `docker info` works too.
 6. **Run the determinism pre-check** (No. 405). On each hardware type, run the
    same T1 aggregation and compare output hashes. If they differ, honest
    aggregators would be slashed in the session. Resolve that before the day.
@@ -57,6 +66,36 @@ run, but note it for the analysis.
    dincli aggregator dintoken read-stake
    ```
 8. **Record role → address** in the session notes.
+
+### Running `dincli` in Docker (`din-node`)
+
+Participants who would rather not install Python can run `dincli` in the
+`din-node` container. The full operator runbook is
+[dincli/docker/node/README.md](../../../dincli/docker/node/README.md); read its
+security section first, because the container gets the host Docker socket
+(root-equivalent access to the host).
+
+```bash
+cd dincli/docker/node
+cp .env.example .env    # set DIN_STATE_DIR (absolute path), DOCKER_GID, DIN_UID, DIN_GID
+source .env && mkdir -p "$DIN_STATE_DIR"
+docker build -f ../worker/Dockerfile -t din-worker:dev ../../..   # warm the worker image
+docker compose up -d --build
+docker compose exec din-node dincli --network sepolia_op_devnet system configure-network
+docker compose exec din-node dincli system register-wallet --connect
+```
+
+Then prefix every command in this guide with `docker compose exec din-node`,
+for example `docker compose exec din-node dincli client train-lms ...`.
+
+- All wallet, config and cache state lives under `DIN_STATE_DIR` (the compose
+  file sets `XDG_CONFIG_HOME` and `XDG_CACHE_HOME` there), not in
+  `~/.config/dincli`. A host install can do the same by exporting those two
+  variables, which keeps an event's state apart from a participant's own.
+- The image installs `dincli` from the checked-out source as a fixed copy.
+  After moving to the event commit, rebuild with `docker compose up -d --build`.
+- The container's main process is the `dind` daemon (`dind start`), which runs
+  alongside the manual commands.
 
 ## 3. Deploy (separate and throwaway)
 
