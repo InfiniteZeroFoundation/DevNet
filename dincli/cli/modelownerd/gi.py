@@ -279,7 +279,7 @@ def show_registered_auditors(
     model_id: int = typer.Argument(..., help="Model ID"),
     gi: int = typer.Option(None, "--gi", help="Global iteration number"),
 ):    
-    effective_network, w3, account, console = ctx.obj.get_en_w3_account_console(model_id)
+    effective_network, w3, console = ctx.obj.get_en_w3_console(model_id)
     
     task_coordinator = ctx.obj.get_deployed_din_task_coordinator_contract(True, model_id)
     
@@ -304,7 +304,7 @@ def show_registered_aggregators(
     model_id: int = typer.Argument(..., help="Model ID"),
     gi: int = typer.Option(None, "--gi", help="Global iteration number"),
 ):
-    effective_network, w3, account, console = ctx.obj.get_en_w3_account_console(model_id)
+    effective_network, w3, console = ctx.obj.get_en_w3_console(model_id)
     
     # === 1. Contract & State Validation ===
     task_coordinator = ctx.obj.get_deployed_din_task_coordinator_contract(True, model_id)

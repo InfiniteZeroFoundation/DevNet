@@ -121,14 +121,20 @@ class DinContext:
         return self._logger
 
     def get_en_w3_account_console(self, model_id: Optional[int] = None):
+        """For commands that sign: resolves (and decrypts) the active wallet."""
         self.console.print(f"[bold green]✓ Active Wallet:[/bold green] {self.resolved_wallet_name} ({self.account.address})")
+        self.get_en_w3_console(model_id)
+        return self.network, self.w3, self.account, self.console
+
+    def get_en_w3_console(self, model_id: Optional[int] = None):
+        """For read-only commands: RPC only, never touches the wallet/keystore."""
         endpoint = self.w3.provider.endpoint_uri
         if endpoint:
             safe_endpoint = sanitize_rpc_url(endpoint)
         self.console.print(f"[bold green]✓ Active Web3:[/bold green] {safe_endpoint}")
         if model_id is not None:
             self.console.print(f"[bold blue]✓ Model ID:[/bold blue] {model_id}")
-        return self.network, self.w3, self.account, self.console
+        return self.network, self.w3, self.console
     
     def get_tx_params(self):
         from dincli.sdk.tx import build_tx_params

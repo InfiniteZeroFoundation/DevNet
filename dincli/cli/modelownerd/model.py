@@ -54,7 +54,7 @@ def create_genesis_model(
     help: bool = typer.Option(False, "--help","-h", help="Show help"),
     task_coordinator_address: str = typer.Option(None, "--taskCoordinator", help="Task coordinator address"),
 ):
-    effective_network, w3, account, console = ctx.obj.get_en_w3_account_console()
+    effective_network, w3, console = ctx.obj.get_en_w3_console()
 
     task_coordinator_address = resolve_task_coordinator_address(
         effective_network, task_coordinator_address, console
@@ -148,7 +148,7 @@ DEFAULT_TEST_DATASET_CID = "bafybeigjtcu2nzsffoy5pjmui25bnc43yduzn6aopi4wnrbtxfl
 
 @model_app.command("add-default-test-data")
 def add_default_test_data(ctx: typer.Context,     task_coordinator_address: str = typer.Option(None, "--taskCoordinator", help="Task coordinator address"), model_id: int = typer.Option(None, "--model-id", help="Model ID"), default_test_data: bool = typer.Option(False, "--default-test-data", help="use default test data")):
-    effective_network, w3, account, console = ctx.obj.get_en_w3_account_console()
+    effective_network, w3, console = ctx.obj.get_en_w3_console()
 
     task_coordinator_address = resolve_task_coordinator_address(
         effective_network, task_coordinator_address, console
@@ -338,7 +338,7 @@ def validate_update_manifest(
     manifest_path: str = typer.Option(None, "--manifest-path", "-mpath", help="Path to the manifest file"),
     task_coordinator_address: str = typer.Option(None, "--taskCoordinator", help="Task coordinator address"),
    ):
-    effective_network, w3, account, console = ctx.obj.get_en_w3_account_console()
+    effective_network, w3, console = ctx.obj.get_en_w3_console()
 
     task_coordinator_address = resolve_task_coordinator_address(
         effective_network, task_coordinator_address, console
