@@ -57,7 +57,7 @@ so the command remains fully functional in environments where the subgraph is no
 
 | Env var | Default | Purpose |
 |---------|---------|---------|
-| `DIN_SUBGRAPH_URL` | unset (RPC only) | Opt in to the subgraph path, e.g. `http://localhost:8000/subgraphs/name/din-protocol/graphql` for the local graph-node. It must index the same deployment as `--network`. There's no default, because the query has no network filter. |
+| `DIN_SUBGRAPH_URL` | unset (RPC only) | Opt in to the subgraph path, e.g. `http://localhost:8000/subgraphs/name/din-protocol` for the local graph-node. Don't append `/graphql`: graph-node serves only the browser playground there and rejects a POST with `Invalid subgraph name`. It must index the same deployment as `--network`. There's no default, because the query has no network filter. |
 
 ---
 

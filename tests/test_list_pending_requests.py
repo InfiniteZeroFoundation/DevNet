@@ -17,7 +17,7 @@ import pytest
 
 import dincli.cli.dinrep as dindao_module
 
-SUBGRAPH_URL = "http://graph.example:8000/subgraphs/name/din-protocol/graphql"
+SUBGRAPH_URL = "http://graph.example:8000/subgraphs/name/din-protocol"
 
 
 @pytest.fixture(autouse=True)

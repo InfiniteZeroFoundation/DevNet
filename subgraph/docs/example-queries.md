@@ -2,7 +2,10 @@
 
 All queries run against the local GraphQL playground at
 `http://localhost:8000/subgraphs/name/din-protocol/graphql` once the stack
-from `subgraph/docker-compose.yml` is up and the subgraph is deployed. The
+from `subgraph/docker-compose.yml` is up and the subgraph is deployed.
+Scripts, `curl` and `DIN_SUBGRAPH_URL` POST to the same URL without the
+`/graphql` suffix (`http://localhost:8000/subgraphs/name/din-protocol`);
+graph-node serves only the playground at `/graphql`. The
 subgraph indexes six platform contracts plus the per-model
 `DINTaskCoordinator`/`DINTaskAuditor` templates.
 
