@@ -104,6 +104,25 @@ def close(
         raise typer.Exit(1)
 
 
+def _commit_reveal_counts(task_auditor_contract, gi, batch_id, batch_auditors, model_idx):
+    """(committed, revealed, total) over the auditors of model_idx's batch."""
+    committed = revealed = 0
+    for auditor_addr in batch_auditors:
+        if task_auditor_contract.functions.hasCommittedLM(gi, batch_id, auditor_addr, model_idx).call():
+            committed += 1
+        if task_auditor_contract.functions.hasAuditedLM(gi, batch_id, auditor_addr, model_idx).call():
+            revealed += 1
+    return committed, revealed, len(batch_auditors)
+
+
+def _format_counts(counts):
+    """("c/n", "r/n") for the submissions table; "—" for a model in no batch."""
+    if counts is None:
+        return "—", "—"
+    committed, revealed, total = counts
+    return f"{committed}/{total}", f"{revealed}/{total}"
+
+
 @lms_evaluation_app.command("show")
 def show(
     ctx: typer.Context,
@@ -147,27 +166,38 @@ def show(
     model_idx_to_auditors = {}
     all_auditors = set()
 
-    if auditors or models:
-        raw_audit_batches = []
-        for i in range(audtor_batch_count):
-            batch = task_auditor_Contract.functions.getAuditorsBatch(ref_gi, i).call()
-            if batch:
-                raw_audit_batches.append(batch)
+    # Batches are always read: the Committed/Revealed counts need them.
+    raw_audit_batches = []
+    for i in range(audtor_batch_count):
+        batch = task_auditor_Contract.functions.getAuditorsBatch(ref_gi, i).call()
+        if batch:
+            raw_audit_batches.append(batch)
 
-        for batch_data in raw_audit_batches:
-            batch_id, batch_auditors, model_indexes, test_cid_raw = batch_data
-            test_cid = get_cid_from_bytes32(test_cid_raw.hex()) if test_cid_raw and test_cid_raw != bytes(32) else None
-            batch_id_to_auditors[batch_id] = list(batch_auditors)
-            for m_idx in model_indexes:
-                model_idx_to_batch_id[m_idx] = batch_id
-                model_idx_to_test_cid[m_idx] = test_cid
-                # collect auditors assigned to each model
-                model_idx_to_auditors.setdefault(m_idx, set()).update(batch_auditors)
-            all_auditors.update(batch_auditors)
+    for batch_data in raw_audit_batches:
+        batch_id, batch_auditors, model_indexes, test_cid_raw = batch_data
+        test_cid = get_cid_from_bytes32(test_cid_raw.hex()) if test_cid_raw and test_cid_raw != bytes(32) else None
+        batch_id_to_auditors[batch_id] = list(batch_auditors)
+        for m_idx in model_indexes:
+            model_idx_to_batch_id[m_idx] = batch_id
+            model_idx_to_test_cid[m_idx] = test_cid
+            # collect auditors assigned to each model
+            model_idx_to_auditors.setdefault(m_idx, set()).update(batch_auditors)
+        all_auditors.update(batch_auditors)
 
-        # normalize model_idx_to_auditors sets to lists
-        for k in model_idx_to_auditors:
-            model_idx_to_auditors[k] = sorted(model_idx_to_auditors[k])
+    # normalize model_idx_to_auditors sets to lists
+    for k in model_idx_to_auditors:
+        model_idx_to_auditors[k] = sorted(model_idx_to_auditors[k])
+
+    # Commit-reveal progress per model: how many of its batch's auditors have
+    # committed (hasCommittedLM) and revealed (hasAuditedLM) a score. During
+    # LMSevaluationStarted "Evaluated" stays False until finalizeEvaluation(),
+    # so these counts are the only progress signal in the commit phase.
+    commit_reveal_counts = {}
+    for model_idx, batch_id in model_idx_to_batch_id.items():
+        commit_reveal_counts[model_idx] = _commit_reveal_counts(
+            task_auditor_Contract, ref_gi, batch_id,
+            batch_id_to_auditors.get(batch_id, []), model_idx,
+        )
 
     # If auditors view requested: build per-auditor assigned models and their on-chain states
     assigned_lm_submissions = {}
@@ -207,6 +237,8 @@ def show(
     lm_submissions_table.add_column("Submitted At", overflow="fold")
     lm_submissions_table.add_column("Eligible", overflow="fold")
     lm_submissions_table.add_column("Evaluated", overflow="fold")
+    lm_submissions_table.add_column("Committed", overflow="fold")
+    lm_submissions_table.add_column("Revealed", overflow="fold")
     lm_submissions_table.add_column("Approved", overflow="fold")
     lm_submissions_table.add_column("Final Avg", overflow="fold")
 
@@ -218,6 +250,7 @@ def show(
             str(sub["submitted_at"]),
             str(sub["eligible"]),
             str(sub["evaluated"]),
+            *_format_counts(commit_reveal_counts.get(sub["model_index"])),
             str(sub["approved"]),
             str(sub["final_avg"]) if sub["final_avg"] != "None" else "—"
         )
