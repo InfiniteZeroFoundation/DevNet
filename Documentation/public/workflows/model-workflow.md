@@ -424,6 +424,8 @@ dincli model-owner lms-evaluation start <model_id>
 dincli model-owner lms-evaluation show <model_id> --auditors --models
 ```
 
+During the commit window every model's `Evaluated` column stays `False`, because it is set only when evaluation is finalized after the reveal phase. To track progress, use the `Committed` and `Revealed` columns: for each model, how many of its batch's auditors have committed (`hasCommittedLM`) and revealed (`hasAuditedLM`) a score, e.g. `2/3`. A model in no batch shows `—`.
+
 > [NOTE]
 > The test dataset  must be located at `<CACHE_DIR>/sepolia_op_devnet/model_<model_id>/dataset/test/test_dataset.pt` for model owner.
 > where `CACHE_DIR` is the path to the cache directory of the dincli.
