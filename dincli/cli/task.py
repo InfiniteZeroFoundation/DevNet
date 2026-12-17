@@ -159,7 +159,7 @@ def explore(
     """
     Explore a model.
     """
-    effective_network, w3, account, console = ctx.obj.get_en_w3_account_console(model_id)
+    effective_network, w3, console = ctx.obj.get_en_w3_console(model_id)
 
     cache_manifest(model_id, effective_network, True, update, True)
     
@@ -173,7 +173,7 @@ def show_state(
     """
     Show the state of a global iteration.
     """
-    effective_network, w3, account, console = ctx.obj.get_en_w3_account_console(model_id)
+    effective_network, w3, console = ctx.obj.get_en_w3_console(model_id)
     
     task_coordinator = ctx.obj.get_deployed_din_task_coordinator_contract(True, model_id)
     
@@ -446,7 +446,7 @@ def my_requests(
 @app.command("sum-registered-models")
 def sum_registered_models(ctx: typer.Context,
     ):
-    effective_network, w3, account, console = ctx.obj.get_en_w3_account_console()
+    effective_network, w3, console = ctx.obj.get_en_w3_console()
 
     DINModelRegistry_Contract = ctx.obj.get_deployed_din_registry_contract()
 
@@ -458,7 +458,7 @@ def sum_registered_models(ctx: typer.Context,
 @app.command("sum-model-registration-requests")
 def sum_model_registration_requests(ctx: typer.Context,
     ):
-    effective_network, w3, account, console = ctx.obj.get_en_w3_account_console()
+    effective_network, w3, console = ctx.obj.get_en_w3_console()
 
     DINModelRegistry_Contract = ctx.obj.get_deployed_din_registry_contract()
 
@@ -469,7 +469,7 @@ def sum_model_registration_requests(ctx: typer.Context,
 @app.command("sum-manifest-update-requests")
 def sum_manifest_update_requests(ctx: typer.Context,
     ):
-    effective_network, w3, account, console = ctx.obj.get_en_w3_account_console()
+    effective_network, w3, console = ctx.obj.get_en_w3_console()
 
     DINModelRegistry_Contract = ctx.obj.get_deployed_din_registry_contract()
 
