@@ -721,8 +721,10 @@ contract DINTaskAuditor is Ownable, ReentrancyGuardTransient {
             if (floorMin > 0 && stake < floorMin)
                 revert TA_StakeBelowModelFloor();
             if (capPerUnit > 0) {
-                uint256 maxAllowed = (stake /
-                    dinvalidatorStakeContract.minStake()) * capPerUnit;
+                // Deliberate floor-division: the cap scales per whole
+                // minStake() unit of stake, not a continuous fraction of it.
+                // forge-lint: disable-next-line(divide-before-multiply)
+                uint256 maxAllowed = (stake / dinvalidatorStakeContract.minStake()) * capPerUnit;
                 if (dinvalidatorStakeContract.activeRegistrationCount(msg.sender) >= maxAllowed)
                     revert TA_ConcurrentRegistrationCapReached();
             }

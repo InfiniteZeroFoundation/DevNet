@@ -85,12 +85,13 @@ jobs:
         working-directory: foundry
         run: forge test
 
-      # Advisory until PR 3. `--json` writes diagnostics to stderr and cannot be
+      # Blocking since issue No. 321: every foundry/src finding is either fixed
+      # or accepted with an inline `forge-lint: disable-next-line(<lint>)`
+      # justification. `--json` writes diagnostics to stderr and cannot be
       # combined with `--color`; the gate fails closed on a nonzero forge status,
       # an unparseable stream, or any warning/error. See plan 2.7.
-      - name: forge lint (advisory)
+      - name: forge lint
         working-directory: foundry
-        continue-on-error: true
         run: |
           set +e
           forge lint --json 2> "$RUNNER_TEMP/lint.json"
