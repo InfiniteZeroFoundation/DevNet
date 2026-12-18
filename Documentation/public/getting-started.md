@@ -98,7 +98,7 @@ Ethereum acts as the source of truth for:
 
 ### Core guarantee
 
-The system is **verifiable end-to-end**:
+The protocol's coordination and data-availability layers are **verifiable end-to-end**:
 
 - Ethereum enforces correctness, coordination, and finality  
 - IPFS ensures reproducible and distributed data availability  
