@@ -26,7 +26,7 @@
 
 ## What is this?
 
-InfiniteZero is an open protocol for training shared AI models on data where it lives. Participants train models on their own devices with federated learning and share **model updates, not raw data**. Smart contracts on Ethereum coordinate each training round, check the work, and reward the people who do it.
+InfiniteZero is an open protocol for training shared AI models on data where it lives. Participants train models on their own devices with federated learning and share **model updates, not raw data**. Smart contracts on Ethereum coordinate each training round, check the work, and settle the GI pool for participating validators.
 
 This repository is the **DevNet**: the smart contracts, the `dincli` command-line tool, the reference model services, and the documentation for everyone building on or running the network.
 
@@ -35,7 +35,7 @@ The protocol was previously called DIN (Decentralized Intelligence Network). You
 **Where we are today**
 
 - **DevNet 1.0 is live and experimental**, on the Optimism Sepolia test network, using test ETH. It runs the code on [`main`](https://github.com/InfiniteZeroFoundation/DevNet/tree/main). Validator nodes run 24/7 from Japan to Canada. Expect bugs, changes and resets.
-- **DevNet 2.0 is next.** This `develop` branch holds it: commit-reveal scoring, the reward engine, fee routing and emissions, on upgradeable contracts. It isn't deployed yet.
+- **DevNet 2.0 is next.** This `develop` branch holds it: commit-reveal scoring, GI pool settlement, fee routing and issuance, on upgradeable contracts. It isn't deployed yet.
 - **One tested example so far:** an MNIST image model runs end to end. Other model types are supported by design but not yet tested.
 - **Next:** a public testnet, then mainnet with a fully decentralised fair launch, with no ICO and no VC allocation.
 - **Privacy:** raw data stays on devices. Optional differential-privacy settings exist but are off by default and still being strengthened, so we make no formal privacy guarantee yet.
@@ -61,7 +61,7 @@ All documentation: [`Documentation/`](Documentation/README.md)
 
 | Folder | Contents |
 | :--- | :--- |
-| `foundry/` | Solidity smart contracts (staking, slashing, rewards, emission, fair-launch distribution) and their test suite |
+| `foundry/` | Solidity smart contracts (staking, slashing, GI pool distribution, issuance, fair-launch distribution) and their test suite |
 | `dincli/` | The `dincli` command-line tool used by validators, clients and model owners |
 | `cache_model_0/` | The reference MNIST model and its training, auditing and aggregation services |
 | `Documentation/` | What exists today: `public/` for participants, `technical/` for code readers and auditors |

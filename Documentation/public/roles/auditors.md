@@ -123,9 +123,9 @@ Reveal from the same machine you committed from: the score, vote and salt are in
 
 ---
 
-## 4. Rewards
+## 4. Claim Your GI Pool Share
 
-After the Model Owner ends the GI, credit your share of its reward pool and withdraw it:
+After the Model Owner ends the GI, credit your share of its pool and withdraw it:
 
 ```bash
 # Credit your share for an ended GI
@@ -139,7 +139,7 @@ dincli rewards withdraw <model_id>
 
 ## 5. Disputing Test Data
 
-If your batch's test data is wrong (for example, you received no key for it), open a dispute. It posts a DIN bond (100 DIN by default), and must be opened before the GI's rewards settle at `gi end`:
+If your batch's test data is wrong (for example, you received no key for it), open a dispute. It posts a DIN bond (100 DIN by default), and must be opened before `gi end` settles the pool:
 
 ```bash
 dincli auditor dispute-test-data <model_id> --batch <batch_id> [--gi <gi_index>]
