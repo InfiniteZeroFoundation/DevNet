@@ -16,7 +16,7 @@
 
 **No warranty.** The software is provided "as is", without warranty of any kind, under its Apache-2.0 licence. We are not responsible for loss or damage from using it, including to your hardware or data.
 
-**Testing and security.** The testnet is meant to be tested hard, including adversarially, within the network itself. Please report vulnerabilities privately by email to abrahamnash@protonmail.com rather than publicly, and don't attack anything outside the testnet (other people's machines, the infrastructure providers we use, or real-world systems).
+**Testing and security.** The testnet is meant to be tested hard, including adversarially, within the network itself. Please report vulnerabilities privately through our [security policy](https://github.com/InfiniteZeroFoundation/.github/blob/main/SECURITY.md) (GitHub's "Report a vulnerability" form, or email abrahamnash@protonmail.com with "SECURITY" in the subject) rather than publicly, and don't attack anything outside the testnet (other people's machines, the infrastructure providers we use, or real-world systems).
 
 **What we collect.** To coordinate the cohort, we may ask for your wallet address, time zone, hardware and a contact handle. Your on-chain activity is public by nature. We use this information only to run the testnet, and you can ask us to delete what we hold off-chain.
 
