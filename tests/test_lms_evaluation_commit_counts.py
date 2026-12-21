@@ -35,14 +35,26 @@ def _submission(client):
     return (client, bytes(32), 0, True, False, False, 0)
 
 
-def _auditor_contract():
+def _auditor_contract(calls=None):
+    def count(name):
+        if calls is not None:
+            calls[name] = calls.get(name, 0) + 1
+
+    def committed(gi, b, a, m):
+        count("hasCommittedLM")
+        return (b, a, m) in COMMITTED
+
+    def audited(gi, b, a, m):
+        count("hasAuditedLM")
+        return (b, a, m) in REVEALED
+
     return FakeContract(
         "0xA0D",
         getClientModels=lambda gi: [_submission(f"0xC{i}") for i in range(4)],
         AuditorsBatchCount=lambda gi: len(BATCHES),
         getAuditorsBatch=lambda gi, b: BATCHES[b],
-        hasCommittedLM=lambda gi, b, a, m: (b, a, m) in COMMITTED,
-        hasAuditedLM=lambda gi, b, a, m: (b, a, m) in REVEALED,
+        hasCommittedLM=committed,
+        hasAuditedLM=audited,
         LMeligibleVote=lambda gi, b, a, m: False,
         auditScores=lambda gi, b, a, m: 0,
     )
@@ -110,6 +122,29 @@ def test_existing_auditor_and_model_views_are_unchanged(ctx):
     titles = [str(getattr(t, "title", "")) for t in ctx.obj.console.printed]
     assert sum(t.startswith("Assigned LM Submissions") for t in titles) == 4
     assert sum(t.startswith("Evaluations for Model") for t in titles) == 4
+
+
+def test_summary_and_detailed_views_share_reveal_status(ctx):
+    """Each (gi, batch, auditor, model) pair is read once and reused by both
+    the summary counts and the --auditors/--models tables."""
+    calls = {}
+    ctx.obj.auditor = _auditor_contract(calls)
+
+    lms_evaluation.show(ctx, model_id=0, auditors=True, gi=None, models=True)
+
+    # 6 pairs in batch 0 (3 auditors x 2 models) + 1 pair in batch 1.
+    assert calls["hasAuditedLM"] == 7
+    assert calls["hasCommittedLM"] == 7
+
+    # Detailed per-model rows agree with the summary Revealed counts.
+    model_tables = {
+        int(t.title.split()[3]): {str(col.header): list(col._cells) for col in t.columns}
+        for t in ctx.obj.console.printed
+        if str(getattr(t, "title", "")).startswith("Evaluations for Model ")
+    }
+    assert model_tables[0]["Has Voted"] == ["False", "False", "False"]
+    assert model_tables[1]["Has Voted"] == ["True", "True", "False"]
+    assert model_tables[2]["Has Voted"] == ["False"]
 
 
 def test_commit_reveal_counts_helper():

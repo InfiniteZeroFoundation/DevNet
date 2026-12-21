@@ -104,13 +104,25 @@ def close(
         raise typer.Exit(1)
 
 
-def _commit_reveal_counts(task_auditor_contract, gi, batch_id, batch_auditors, model_idx):
+def _has_audited_lm(task_auditor_contract, gi, batch_id, auditor_addr, model_idx, reveal_cache):
+    """Memoized hasAuditedLM for one (gi, batch, auditor, model) pair."""
+    key = (gi, batch_id, auditor_addr, model_idx)
+    if key not in reveal_cache:
+        reveal_cache[key] = task_auditor_contract.functions.hasAuditedLM(
+            gi, batch_id, auditor_addr, model_idx
+        ).call()
+    return reveal_cache[key]
+
+
+def _commit_reveal_counts(task_auditor_contract, gi, batch_id, batch_auditors, model_idx, reveal_cache=None):
     """(committed, revealed, total) over the auditors of model_idx's batch."""
+    if reveal_cache is None:
+        reveal_cache = {}
     committed = revealed = 0
     for auditor_addr in batch_auditors:
         if task_auditor_contract.functions.hasCommittedLM(gi, batch_id, auditor_addr, model_idx).call():
             committed += 1
-        if task_auditor_contract.functions.hasAuditedLM(gi, batch_id, auditor_addr, model_idx).call():
+        if _has_audited_lm(task_auditor_contract, gi, batch_id, auditor_addr, model_idx, reveal_cache):
             revealed += 1
     return committed, revealed, len(batch_auditors)
 
@@ -193,10 +205,11 @@ def show(
     # LMSevaluationStarted "Evaluated" stays False until finalizeEvaluation(),
     # so these counts are the only progress signal in the commit phase.
     commit_reveal_counts = {}
+    reveal_cache = {}
     for model_idx, batch_id in model_idx_to_batch_id.items():
         commit_reveal_counts[model_idx] = _commit_reveal_counts(
             task_auditor_Contract, ref_gi, batch_id,
-            batch_id_to_auditors.get(batch_id, []), model_idx,
+            batch_id_to_auditors.get(batch_id, []), model_idx, reveal_cache,
         )
 
     # If auditors view requested: build per-auditor assigned models and their on-chain states
@@ -209,7 +222,7 @@ def show(
                 if auditor_addr not in auditors_list:
                     continue
                 batch_id = model_idx_to_batch_id.get(model_idx)
-                has_voted = task_auditor_Contract.functions.hasAuditedLM(ref_gi, batch_id, auditor_addr, model_idx).call()
+                has_voted = _has_audited_lm(task_auditor_Contract, ref_gi, batch_id, auditor_addr, model_idx, reveal_cache)
                 is_eligible = task_auditor_Contract.functions.LMeligibleVote(ref_gi, batch_id, auditor_addr, model_idx).call()
                 audit_scores = task_auditor_Contract.functions.auditScores(ref_gi, batch_id, auditor_addr, model_idx).call()
 
@@ -303,7 +316,7 @@ def show(
                 model_eval_table.add_row("—", str(batch_id) if batch_id is not None else "—", "—", "—", "—")
             else:
                 for auditor_addr in auditors_for_model:
-                    has_voted = task_auditor_Contract.functions.hasAuditedLM(ref_gi, batch_id, auditor_addr, model_idx).call()
+                    has_voted = _has_audited_lm(task_auditor_Contract, ref_gi, batch_id, auditor_addr, model_idx, reveal_cache)
                     is_eligible = task_auditor_Contract.functions.LMeligibleVote(ref_gi, batch_id, auditor_addr, model_idx).call()
                     audit_scores = task_auditor_Contract.functions.auditScores(ref_gi, batch_id, auditor_addr, model_idx).call()
                     model_eval_table.add_row(
