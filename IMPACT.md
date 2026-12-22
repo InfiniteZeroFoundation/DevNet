@@ -12,7 +12,7 @@ A snapshot of what InfiniteZero has built, for funders, partners and new contrib
 | :--- | :--- |
 | **Network** | DevNet 1.0 live on Optimism Sepolia since April 2026, with validator nodes running 24/7 from Japan to Canada; DevNet 2.0's contracts are on `develop`, next to deploy |
 | **Working example** | MNIST model trained end to end through full on-chain training rounds |
-| **Smart contracts** | 10 contracts plus a shared library, covering staking, slashing, rewards, emission, fees and fair-launch distribution |
+| **Smart contracts** | 10 contracts plus a shared library, covering staking, slashing, GI pool distribution, issuance, fees and fair-launch distribution |
 | **Automated tests** | 500+ Solidity tests and 500+ Python tests, run in CI on every push |
 | **Development activity** | 633 commits since April 2025, 392 of them in the last 90 days |
 | **Pull requests merged** | 89; since October 2026, every change needs an approving review from someone other than its author |
@@ -37,7 +37,7 @@ We treat the DevNet as a dress rehearsal for mainnet:
 
 ## Recent milestones
 
-- **Cryptoeconomic layer (P3):** staking, slashing tiers and penalties, dispute resolution, a reward engine, fee routing, and a geometric-decay emission schedule, all merged to `develop`.
+- **Cryptoeconomic layer (P3):** staking, slashing tiers and penalties, dispute resolution, GI pool settlement, fee routing, and a geometric-decay issuance schedule, all merged to `develop`.
 - **Cross-model penalty escalation (October 2026):** validators can no longer avoid penalties by spreading missed duties across models (#193, merged in #236).
 - **Fair-launch distributor contract:** the on-chain foundation for distributing tokens to the people who run the network, with no ICO and no VC allocation.
 - **Open contributor programme:** good first issues, a tokenomics open call (#155) and a privacy research call, open to anyone.

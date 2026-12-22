@@ -2,7 +2,7 @@
 
 **Status:** Working design document — immediate requirement for DevNet 2.0
 **Owner:** Umer
-**Scope:** Consolidated design for staking, slashing, rewards, scoring/auditing, tokenomics, and fees, organized by network role.
+**Scope:** Consolidated design for staking, slashing, GI pool settlement, scoring/auditing, tokenomics, and fees, organized by network role.
 **Roadmap anchors:** P3-4.1/4.2/4.3 (slashing), P3-SCR (scoring), P3-5.1/5.2/5.3 (token utility, emission, fees), P3-DOC2/3/5 (public docs).
 
 ---
@@ -11,16 +11,16 @@
 
 This is the one-page view. Every mechanism below is designed per role — a mechanism that isn't tied to a role and a concrete misbehaviour/contribution is out of scope.
 
-| Role | Stakes? | Slashable? | Earns rewards? | Pays fees? | Scored/audited? |
+| Role | Stakes? | Slashable? | GI pool share? | Pays fees? | Scored/audited? |
 |---|---|---|---|---|---|
-| **Client** | No (data contributor, low barrier) | No | ✅ Yes — proportional to BlockFLow contribution score | No | ✅ Yes — local model updates scored by auditors |
-| **Auditor** | ✅ Yes (validator stake) | ✅ Yes — liveness + correctness | ✅ Yes — per-GI evaluation service fee share | No | Indirectly — cross-auditor median exposes outliers |
-| **Aggregator** | ✅ Yes (validator stake) | ✅ Yes — liveness + correctness | ✅ Yes — per-GI aggregation service fee share | No | Indirectly — T1/T2 output verifiable against inputs |
-| **Model owner** | No (pays instead) | No (loses fees/deposit on abandonment) | Gets the trained model | ✅ Yes — registration fee + per-GI service fee + reward deposit | No |
-| **DIN-Representative / DAO** | No | No | Treasury cut of all fees | No | Governance-accountable, not economically |
+| **Client** | No (data contributor, low barrier) | No | No share at launch (#283) | No | ✅ Yes — local model updates scored by auditors |
+| **Auditor** | ✅ Yes (validator stake) | ✅ Yes — liveness + correctness | ✅ Yes — share of the GI pool | No | Indirectly — cross-auditor median exposes outliers |
+| **Aggregator** | ✅ Yes (validator stake) | ✅ Yes — liveness + correctness | ✅ Yes — share of the GI pool | No | Indirectly — T1/T2 output verifiable against inputs |
+| **Model owner** | No (pays instead) | No (loses fees/deposit on abandonment) | Gets the trained model | ✅ Yes — registration fee + per-GI fee deposit (DIN in 2.0; native currency after 2.0) | No |
+| **DIN-Representative / DAO** | No | No | Treasury share as configured | No | Governance-accountable, not economically |
 | **Treasury** | — | — | Receives network fee split + (decision pending) slashed stake | — | — |
 
-Design principle: **clients face zero economic barrier** (staking clients would kill data-contribution supply; Sybil resistance for clients comes from scoring, not stake). **Validators (auditors + aggregators) face full economic accountability** (stake → slash → reward is their loop). **Model owners are the paying customers** whose fees fund validator rewards and the treasury.
+Design principle: **clients face zero economic barrier** (staking clients would kill data-contribution supply; Sybil resistance for clients comes from scoring, not stake). **Validators (auditors + aggregators) face full economic accountability** (stake → slash → GI pool share is their loop). **Model owners are the paying customers** whose fees fund validator participation.
 
 ---
 
@@ -32,8 +32,8 @@ Grounding: everything below references `foundry/src/` as of `develop`.
 |---|---|---|
 | **Staking** | `DinValidatorStake`: flat `MIN_STAKE = 10 DIN`, 7-day `UNBONDING_PERIOD`, pending withdrawals remain slashable, blacklist, slasher registry (task contracts authorized via `DinCoordinator`) | No role-specific stake sizing, no stake-weighted selection, single pending withdrawal only, no delegation |
 | **Slashing** | Liveness-only, flat `minStake()` amount: `DINTaskAuditor.slashAuditors` (missed vote), `DINTaskCoordinator.slashAggregators` (missed T1/T2 submission). Slashed stake is decremented in place — it stays locked in the stake contract (de facto burn), no redistribution | No correctness-based slashing, no partial/full tiers, no dispute resolution, no explicit destination for slashed stake |
-| **Rewards** | `DINTaskAuditor.totalDepositedRewards` + `RewardDeposited` event — deposits are recorded but **there is no distribution or claim logic at all** | Entire reward engine: funding, per-GI settlement, claim flow |
-| **Scoring** | On-chain: auditor score submission (`setAuditScorenEligibility`), pass-score eligibility voting, `finalizeEvaluation`, `setTier2Score`. Off-chain: BlockFLow-inspired scoring implemented in Python (WP 2.2 ✅, validation pending P3-SCR) | Median aggregation of auditor scores on-chain, score → reward wiring, score-deviation detection for auditor slashing |
+| **GI pool** | `DINTaskAuditor.totalDepositedRewards` + `RewardDeposited` event — existing identifiers for pool deposits | Align pool funding, per-GI settlement and claims with the fee/issuance split |
+| **Scoring** | On-chain: auditor score submission (`setAuditScorenEligibility`), pass-score eligibility voting, `finalizeEvaluation`, `setTier2Score`. Off-chain: BlockFLow-inspired scoring implemented in Python (WP 2.2 ✅, validation pending P3-SCR) | Median aggregation of auditor scores on-chain, contribution accounting, score-deviation detection for auditor slashing |
 | **Tokenomics** | `DinToken` minted only via `DinCoordinator.depositAndMint` (ETH → DIN at `dinPerEth = 1,000,000`), owner can withdraw deposited ETH. No cap, no burn, no emission | Supply policy, emission schedule, burn sinks, treasury |
 | **Fees** | `DINModelRegistry`: ETH registration + manifest-update fees (open-source vs proprietary tiers), `withdrawFees` to owner | Per-GI service fees, treasury routing, fee splits, dynamic fees, storage cost line item |
 
@@ -109,25 +109,25 @@ Options were: (a) burn, (b) treasury, (c) redistribute to honest validators of t
 
 ---
 
-## 5. Rewards — clients, auditors, aggregators
+## 5. GI pool — clients, auditors, aggregators
 
-**Goal:** every honest contribution in a GI is paid, proportionally to value, from a funded per-GI pool. Today there is **no** payout path — this is the largest 2.0 gap.
+**Goal:** pay eligible validator contributions from the funded per-GI pool. For DevNet 2.0, the pool remains denominated in DIN and is funded by the model-owner fee and protocol issuance; the client share is 0% at launch (#283). After 2.0, fees move to the chain's native currency, while DIN is reserved for staking and issuance (#340).
 
-### Funding: the per-GI reward pool
+### Funding: the per-GI pool
 
-Each GI's pool is funded from (in priority order):
+For the DevNet 2.0 interim arrangement, each GI's DIN pool is funded from:
 
-1. **Model-owner reward deposit** — the existing `totalDepositedRewards` deposit in `DINTaskAuditor`, made a *precondition of `startGI`* (a GI cannot open unless the pool covers the configured per-GI minimum). Market-set: model owners compete for validator/client attention via pool size (P3-5.1 "market-set pool").
-2. **Protocol emission top-up** (bootstrap phase only) — per-GI minted subsidy from the emission contract (P3-5.2), decaying on schedule, so early networks with few paying model owners still reward participation. Steady state: fees fund everything, emission → 0.
+1. **Model-owner fee deposit** — the existing `totalDepositedRewards` deposit in `DINTaskAuditor`, made a *precondition of `startGI`* (a GI cannot open unless the pool covers the configured per-GI minimum).
+2. **DIN issuance** — the per-GI amount from the emission contract (P3-5.2), decaying on schedule.
 
-### Split across roles (DAO-settable fractions, initial proposal)
+The 60/20/15/5 split below is an earlier proposal, not the launch allocation. At launch the client share is 0%; the active split must follow the approved deployment parameters.
 
-| Share | Recipient class | Basis |
+| Earlier proposal | Recipient class | Basis |
 |---|---|---|
-| **60%** | Clients | Proportional to BlockFLow marginal-gain score among *accepted* models (score ≤ 0 or rejected ⇒ 0) |
-| **20%** | Auditors | Equal per completed audit assignment in the GI (correctness enforced by slashing, not reward weighting — mirrors BlockFLow's dropped honesty-score, Roadmap §2) |
-| **15%** | Aggregators | Per finalized T1/T2 batch completed |
-| **5%** | Treasury | Network cut (see Fees §7) |
+| 60% | Clients | Proportional to BlockFLow marginal-gain score among *accepted* models (score ≤ 0 or rejected ⇒ 0) |
+| 20% | Auditors | Equal per completed audit assignment in the GI |
+| 15% | Aggregators | Per finalized T1/T2 batch completed |
+| 5% | Treasury | Network cut (see Fees §7) |
 
 ### Settlement & claims
 
@@ -140,28 +140,28 @@ Settlement is **per-GI** and split into two on-chain steps so that neither is a 
 - **Incremental totals:** the denominators `claimReward` divides by are accumulated *during* the GI, on loops that already run for other reasons — `giTotalApprovedScore` in `finalizeEvaluation`, `giTotalAuditWeight` / `auditorGIWeight` in `revealAuditScore`, `aggregatorWeight` / `totalAggregatorWeight` in `finalizeT1Aggregation` / `finalizeT2Aggregation`. `settleRewards` therefore needs no scan to derive them.
 - **Aggregator weighting:** one weight unit per (aggregator, finalized T1/T2 batch) pair, counted only for aggregators who revealed a submission in that batch — an assigned aggregator who never committed or never revealed earns nothing for it ([issue #309](https://github.com/InfiniteZeroFoundation/DevNet/issues/309)). An aggregator credited for both a T1 batch and the T2 batch earns a proportionally larger share, not a flat per-address amount.
 - **What's on-chain vs off-chain:** scores land on-chain (auditor submissions, already implemented); the proportional split is computed on-chain — at claim time, per participant — so payouts are verifiable. Heavy scoring math stays off-chain in the Python services; the chain only sees submitted scores.
-- **Unclaimed rewards:** claimable indefinitely; no expiry for 2.0. A participant who never calls `claimReward(gi)` simply leaves their share unaccrued in the contract — it is not swept or reassigned. Distinct from this: the per-participant proportional division itself (`pool * share / total`) floor-rounds, so up to `participants − 1` wei per role pool per GI is stranded regardless of who claims — accepted as permanent, economically negligible dust rather than fixed, since a sweep would need the kind of per-bucket participant-count tracking the "no scan needed" design above deliberately avoids ([issue #250](https://github.com/InfiniteZeroFoundation/DevNet/issues/250), [DINTaskAuditor.md §13 No. 4](../../Documentation/technical/contracts/DINTaskAuditor.md#13-review-notes--open-caveats)).
+- **Unclaimed shares:** claimable indefinitely; no expiry for 2.0. A participant who never calls `claimReward(gi)` simply leaves their share unaccrued in the contract — it is not swept or reassigned. The proportional division (`pool * share / total`) floor-rounds, so up to `participants − 1` wei per role pool per GI is stranded regardless of who claims — accepted as permanent, economically negligible dust rather than fixed, since a sweep would need the kind of per-bucket participant-count tracking the "no scan needed" design above deliberately avoids ([issue #250](https://github.com/InfiniteZeroFoundation/DevNet/issues/250), [DINTaskAuditor.md §13 No. 4](../../Documentation/technical/contracts/DINTaskAuditor.md#13-review-notes--open-caveats)).
 - **Anti-gaming:** duplicate-update discounting is inherent in BlockFLow sequential fold-in (P3-SCR verifies); score inflation by a single auditor is bounded by the median; a client scoring ≤ pass-score threshold earns nothing, so spam costs compute for zero return.
 
 ### Open decisions
 
 - Exact split percentages (simulate in P3-5.2 at 10–50 validators / 100–500 clients per model).
-- Aggregator reward now scales with the **number of finalized T1/T2 batches** an aggregator completed (per-batch weighting, shipped in BL-10). Whether it should *also* scale with batch size (linear in models aggregated within a batch) is still open — fold into the P3-5.2 simulation alongside the split percentages.
-- Denominating pool minimums in DIN vs fiat-oracle terms — recommend plain DIN for 2.0, no oracle dependency.
+- Aggregator pool share now scales with the **number of finalized T1/T2 batches** an aggregator completed (per-batch weighting, shipped in BL-10). Whether it should *also* scale with batch size (linear in models aggregated within a batch) is still open — fold into the P3-5.2 simulation alongside the split percentages.
+- Denominating pool minimums in DIN vs fiat-oracle terms — plain DIN for the 2.0 interim pool; after 2.0, the fee pool uses the chain's native currency.
 
 ---
 
 ## 6. Scoring & auditing — client local models (WP 2.2 ✅, P3-SCR)
 
-**Goal:** turn each client's submitted update into (a) an accept/reject decision and (b) a contribution score driving reward share — without auditors ever seeing raw data.
+**Goal:** turn each client's submitted update into (a) an accept/reject decision and (b) a contribution score — without auditors ever seeing raw data. Clients receive no GI pool share at launch.
 
 ### Pipeline (per model, per GI)
 
 1. **Pre-filters (cheap, off-chain, per auditor):** norm-bound check (rejects scaling/garbage), basic sanity (shape, dtype, NaN).
 2. **BlockFLow-inspired scoring (off-chain, per auditor):** marginal-gain of the update vs current global model on the auditor's held-out audit test set (assigned via `assignAuditTestDataset`); cosine-to-consensus; sequential fold-in with permutation averaging (discounts duplicates).
 3. **On-chain submission:** each auditor in the batch submits score + eligibility vote (`setAuditScorenEligibility`) — already implemented.
-4. **Consensus:** **median across the auditor batch** is the canonical score (tolerates < 50% dishonest auditors). 2.0 change: compute the median on-chain at `finalizeEvaluation` so it is the slashing reference (S3) and the reward basis (§5) — today eligibility voting exists but the canonical per-model score isn't derived on-chain.
-5. **Eligibility:** median ≥ `passScore` (`updatePassScore`, exists) ⇒ model enters T1 aggregation; else rejected, zero reward.
+4. **Consensus:** **median across the auditor batch** is the canonical score (tolerates < 50% dishonest auditors). 2.0 change: compute the median on-chain at `finalizeEvaluation` so it is the slashing reference (S3) and the pool-share basis (§5) — today eligibility voting exists but the canonical per-model score isn't derived on-chain.
+5. **Eligibility:** median ≥ `passScore` (`updatePassScore`, exists) ⇒ model enters T1 aggregation; else rejected, zero client share.
 6. **Auditor accountability:** |auditor score − median| > deviation threshold ⇒ S3 slash candidate. Threshold must be validated empirically in P3-SCR before slashing on it (avoid punishing honest variance from heterogeneous audit test sets — start with a wide threshold + warning-only "shadow mode" for the first weeks of DevNet 2.0, then tighten).
 
 ### Threat coverage (per Roadmap §5)
@@ -176,13 +176,13 @@ T1/T2 outputs are deterministic functions of accepted inputs ⇒ verifiable by r
 
 ## 7. Tokenomics — DIN token (P3-5.1 / 5.2)
 
-**Goal:** DIN is the unit of stake, reward, and fee — with a supply policy that doesn't hyperinflate during bootstrap or starve rewards at steady state.
+**Goal:** DIN is the validator staking token, with new DIN entering through issuance. DevNet 2.0 temporarily keeps its DIN-denominated GI pool; after 2.0, network fees use the chain's native currency.
 
 ### Utility (demand sinks)
 
 1. **Staking** — validators must hold and lock DIN (the primary sink).
-2. **Fees** — on-chain protocol fees (registration, manifest updates) payable in DIN; the per-GI validator network fee stays in ETH (see the resolved denomination decision in §8; today all fees are ETH).
-3. **Reward-pool deposits** — model owners pre-fund GI pools in DIN.
+2. **Fees** — registration and manifest fees are paid in the chain's native currency today; after 2.0, the per-GI network fee also uses the chain's native currency (see §8). The 2.0 interim GI pool is denominated in DIN.
+3. **GI pool deposits** — model owners fund the 2.0 interim pool in DIN; this is not the long-term fee denomination.
 4. **Governance** — future DAO weight (P5+, design hook only).
 
 ### Supply policy
@@ -190,7 +190,7 @@ T1/T2 outputs are deterministic functions of accepted inputs ⇒ verifiable by r
 | Flow | Mechanism | 2.0 design |
 |---|---|---|
 | **Mint — deposit** | `depositAndMint` ETH→DIN at `dinPerEth` (exists) | ✅ **Resolved:** keep active (faucet mode) for devnet; the deposited ETH backing should route to treasury, not `owner()` withdrawal. **Cap on testnet. Retire on mainnet**, replaced by the fair-launch validator/active-participant distribution recorded in [BL-18](../BACK_LOG.md). No ICO, pre-sale, or VC allocation is in the current plan; eligibility rules and amounts remain unset. |
-| **Mint — emission** | None today | New emission contract (P3-5.2): per-GI reward subsidy, ✅ **geometric decay per epoch confirmed**, inflation guard (per-GI mint ceiling) tied to GI lifecycle events only. `MAX_SUPPLY`: ✅ **resolved as deliberately open/dynamic for now** — no hard cap at freeze time, supply governed by issuance vs. burn, hard cap possible later via governance once economics are proven. |
+| **Mint — emission** | None today | New emission contract (P3-5.2): per-GI DIN issuance, ✅ **geometric decay per epoch confirmed**, inflation guard (per-GI mint ceiling) tied to GI lifecycle events only. `MAX_SUPPLY`: ✅ **resolved as deliberately open/dynamic for now** — no hard cap at freeze time, supply governed by issuance vs. burn, hard cap possible later via governance once economics are proven. |
 | **Burn — slashing** | Accidental (stranded in stake contract) | Explicit: slashed-stake burn share (§4). |
 | **Burn — fees** | None | ✅ **Resolved:** burn a fraction of *both* on-chain protocol fees and validator network fees (dual sources, P3-5.3), start at 0%, keep the hook. Reserve a public-goods routing slot alongside `{validatorPool, treasury, burn, storage}` now even though it stays unfunded initially. |
 | **Treasury** | None (owner-withdraw patterns) | Dedicated treasury address/contract receiving: network fee split, slashed-stake share, deposit backing. DAO-controlled spend (multisig path per Roadmap §1). |
@@ -209,9 +209,9 @@ Simulate: does the pool + emission produce stable validator income at target / 1
 
 | Fee | Payer | When | Exists today? | Denomination (resolved) | Routing |
 |---|---|---|---|---|---|
-| **Model registration fee** (open-source vs proprietary tiers) | Model owner | `requestModelRegistration` | ✅ (ETH, in `DINModelRegistry`, owner-withdrawable) | On-chain protocol fee → **DIN** | → treasury (change from `withdrawFees(owner)`) |
-| **Manifest update fee** | Model owner | `requestManifestUpdate` | ✅ (ETH) | On-chain protocol fee → **DIN** | → treasury |
-| **Per-GI service fee** | Model owner | Precondition of `startGI` | ❌ — this **is** the reward-pool deposit (§5); fee and pool are one flow | Validator network fee → **ETH** (model owners already pay gas in ETH; a DIN requirement adds friction) | → validator pool (95%) + treasury network fee (5%) |
+| **Model registration fee** (open-source vs proprietary tiers) | Model owner | `requestModelRegistration` | ✅ (ETH, in `DINModelRegistry`, owner-withdrawable) | Chain's native currency (ETH on Optimism) | → treasury (change from `withdrawFees(owner)`) |
+| **Manifest update fee** | Model owner | `requestManifestUpdate` | ✅ (ETH) | Chain's native currency (ETH on Optimism) | → treasury |
+| **Per-GI service fee** | Model owner | Precondition of `startGI` | DevNet 2.0 interim: DIN-denominated GI pool deposit (§5); after 2.0: fee in the chain's native currency | Native currency on Optimism is ETH; wrapped form is acceptable if the CLI handles it | Pays validators who did the work |
 | **Storage cost line item** | Model owner | Per-GI, alongside service fee | ❌ | Validator network fee → ETH, same reasoning as service fee | Design the routing slot now, keep at 0 until Filecoin migration (RES-1) |
 | **Dispute bond** | Disputing validator | Dispute open | ❌ | Slashing-pattern deposit → **DIN** (not a network fee — see [`slashing-taxonomy.md`](slashing-taxonomy.md), §9 item 7) | Returned + bounty if upheld; 50/50 burn/treasury split if frivolous |
 
@@ -221,12 +221,14 @@ Single fee-router with DAO-settable split fractions: `modelOwner → {validatorP
 
 ### Denomination decision
 
-✅ **Resolved (Abraham, via Slack, 2026-07-21) — a split, not a full DIN migration.** Registration/manifest fees are ETH today; staking/rewards are DIN. The resolved split:
+> **Superseded historical decision (Abraham, via Slack, 2026-07-21).** The following split is retained for context; it was superseded by the later decision in issue #340.
 
-- **On-chain protocol fees** (registration, manifest updates, staking, rewards) → **DIN** — single-asset accounting, reinforces token utility, and `depositAndMint` makes acquisition trivial on devnet.
+- **On-chain protocol fees** (registration, manifest updates, staking, GI pool deposits) → **DIN** — single-asset accounting, reinforces token utility, and `depositAndMint` makes acquisition trivial on devnet.
 - **Validator network fees** (model owner → validator, i.e. the per-GI service fee, storage line item) → **stay in ETH** — model owners already pay gas in ETH; requiring them to also hold DIN just to pay validators adds friction the on-ramp doesn't fully remove. Mirrors how Ethereum uses ETH for gas without forcing a separate token for network usage. The dispute bond is *not* in this list — it's the challenger's own slashing-pattern stake (item 1's DIN resolution), not a payment to a validator for a service; see item 7.
 
-Migration: add DIN-denominated params for the protocol-fee lines only, deprecate their ETH variants after one release. The fee router must still handle both assets (DIN for protocol fees, ETH for network fees) — this is accepted complexity now, not deferred.
+Migration: add DIN-denominated params for the protocol-fee lines only, deprecate their ETH variants after one release. The fee router must still handle both assets (DIN for protocol fees, ETH for network fees). **This plan is superseded; do not use it as the current denomination decision.**
+
+**Current decision (#340):** DevNet 2.0 keeps the existing DIN-denominated GI pool, including model-owner deposits and per-GI emission, with the client share at 0% (#283). After 2.0, model owners pay per-GI fees in the chain's native currency; DIN is for validator staking and issuance, and dispute bonds remain in DIN. The post-2.0 fee pool is separate from the validator-only DIN issuance pool.
 
 ### Dynamic fees
 
@@ -236,12 +238,12 @@ Admin/DAO-settable base rate + per-role multipliers (P3-5.3). No algorithmic (de
 
 ## 9. Consolidated open-decision list
 
-Decisions that must be made (with owner + roadmap slot) before DevNet 2.0 contracts freeze. Items 1, 4, 5, 8–11 are **resolved** (Abraham, CEO/white-paper author, via Slack, 2026-07-21) pending the discussion threads being updated to reflect it — see [`p3-design-plan.md`](p3-design-plan.md).
+Decisions that must be made (with owner + roadmap slot) before DevNet 2.0 contracts freeze. Items 1, 5, 8–11 are **resolved** (Abraham, CEO/white-paper author, via Slack, 2026-07-21) pending the discussion threads being updated to reflect it — see [`p3-design-plan.md`](p3-design-plan.md). The fee denomination in item 4 was superseded by the later decision in #340.
 
 1. **Slashed-stake destination** — ✅ **Resolved: 50% burn / 50% treasury.** Burn is a deflationary sink; treasury funds dispute adjudication. Reporters get a fixed bounty only, never a share of the slash. Owner: Umer, P3-4.2.
 2. **Partial-slash fraction & S3 deviation threshold** — still open, needs P3-SCR empirical data; shadow-mode first. Abraham's reply layered an Ethereum-style penalty *framework* on top of this (not yet a fraction/threshold number): a correlation penalty scaling with how many validators are slashed in a short window, ejection to a draining withdrawal queue, and an inactivity leak for persistent offline validators. Owner: Umer, P3-4.1 + P3-SCR.
-3. **Reward split percentages across roles** — simulate in P3-5.2. Owner: Umer.
-4. **Fee denomination** — ✅ **Resolved as a split, not DIN-only as previously recommended here.** On-chain protocol fees (registration, staking, rewards) → DIN. Validator network fees (model owner → validator, i.e. the per-GI service fee) → ETH — model owners already pay gas in ETH, and requiring DIN just to pay validators adds friction the `depositAndMint` on-ramp doesn't fully remove. See the restated denomination decision in §8. Owner: Umer, P3-5.3.
+3. **GI pool split percentages** — follow the approved launch parameters; clients receive 0% at launch (#283).
+4. **Fee denomination** — ✅ **Resolved in #340:** DevNet 2.0's interim GI pool remains DIN-denominated; after 2.0, per-GI fees use the chain's native currency, while DIN is reserved for validator staking and issuance. See the current decision in §8. Owner: Umer, P3-5.3.
 5. **Emission schedule shape + MAX_SUPPLY** — ✅ **Partially resolved.** Geometric decay per epoch and a GI-lifecycle-tied inflation guard are confirmed. `MAX_SUPPLY` is deliberately left **open/dynamic for now** — no hard cap at freeze time; supply is governed by issuance vs. burn, with a hard cap possible later via governance once the economics are proven. Decay rate/epoch length numbers and the simulation bar (stable validator income at target / 10× / 0.1× participation) are unchanged from §7. Owner: Umer (design), Robbert (contract).
 6. **Per-model stake requirement bounds** — P3-5.1. Owner: Umer.
 7. **Dispute bond size & window length** — ✅ **Denomination resolved: DIN** (slashing-pattern security deposit, not a §8 validator network fee — see [`slashing-taxonomy.md`](slashing-taxonomy.md)). Size & window length still open — P3-4.3. Owner: Umer (design), Robbert (contract).

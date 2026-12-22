@@ -149,7 +149,7 @@ def _assert_no_failures(result):
 
 
 def test_fund_gi_reward_pool(run):
-    """Step 1: the model owner buys DIN and deposits it into GI 1's reward pool.
+    """Step 1: the model owner buys DIN and deposits it into GI 1's pool.
 
     `gi start` refuses an unfunded GI. The deposit needs `setDinToken` on
     DINTaskAuditor, which `model-owner deploy task-auditor` sends.
@@ -158,7 +158,7 @@ def test_fund_gi_reward_pool(run):
     run(["dintoken", "buy", MODEL_OWNER_DIN_BUY_ETH])
     result = run(["model-owner", "rewards", "deposit", MODEL_ID, "--amount", REWARD_DEPOSIT_DIN])
     assert result.returncode == 0
-    assert f"GI {GI} reward pool" in result.stdout
+    assert f"GI {GI} pool" in result.stdout
 
 
 def test_gi_start(run):
