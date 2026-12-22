@@ -36,6 +36,7 @@ One guide per network role: [Clients](public/roles/clients.md) · [Auditors](pub
 - [Keystore Migration](public/guides/keystore-migration.md) — migrating from plaintext `.env` keys to encrypted keystores
 - [IPFS](public/guides/ipfs.md) — configuring the IPFS backend (node, Filebase, or custom provider)
 - [Client Onboarding](public/guides/client-onboarding.md) — model-owner-to-client onboarding instructions
+- [Live Round Runbook](public/guides/live-round-runbook.md) — run one multi-machine GI end to end: roles, real commands, and edge cases
 
 ## Technical documentation
 
