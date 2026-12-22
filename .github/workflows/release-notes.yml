@@ -1,0 +1,35 @@
+name: Release notes
+
+# When a maintainer pushes a version tag (v*), publish a GitHub release with
+# notes generated from the merged PRs since the previous tag. Releases are what
+# funders, package indexes and the impact snapshot point to, so cutting one
+# should cost nothing more than `git tag vX.Y.Z && git push origin vX.Y.Z`.
+# Tags with a hyphen (v1.0.0-rc.1) are published as pre-releases.
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Create the release if it doesn't exist yet
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+            echo "Release $TAG already exists; leaving it alone."
+            exit 0
+          fi
+          flags=(--generate-notes --verify-tag)
+          case "$TAG" in *-*) flags+=(--prerelease) ;; esac
+          gh release create "$TAG" --repo "$REPO" --title "$TAG" "${flags[@]}"

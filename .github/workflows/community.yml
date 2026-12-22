@@ -1,0 +1,68 @@
+name: Community
+
+# Welcomes first-time contributors and keeps a weekly maintainer digest
+# (PRs waiting for a first review, issues needing triage, how many good first
+# issues are free). Uses only the gh CLI on the runner and never checks out or
+# runs code from a pull request, which is what makes pull_request_target safe
+# here. Logic: .github/scripts/community_report.py
+
+on:
+  issues:
+    types: [opened]
+  pull_request_target:
+    types: [opened]
+  schedule:
+    - cron: '17 8 * * 1'   # Mondays 08:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.issue.number || github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  welcome:
+    if: github.event_name == 'issues' || github.event_name == 'pull_request_target'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      # Checks out the base branch only (the default for pull_request_target),
+      # never the PR head, so only reviewed code runs with a write token.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Welcome first-time authors
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KIND: ${{ github.event_name == 'issues' && 'issue' || 'pr' }}
+          NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
+          AUTHOR: ${{ github.event.issue.user.login || github.event.pull_request.user.login }}
+          ASSOC: ${{ github.event.issue.author_association || github.event.pull_request.author_association }}
+        run: |
+          python3 .github/scripts/community_report.py welcome \
+            --kind "$KIND" --number "$NUMBER" --author "$AUTHOR" --association "$ASSOC"
+
+  digest:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Update the maintainer digest issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/community_report.py digest
