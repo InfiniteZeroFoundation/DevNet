@@ -21,7 +21,7 @@
 
 ## What is this?
 
-InfiniteZero is open infrastructure for a global AI commons — the way the internet itself is a public good. Millions of devices contribute quietly to shared AI models, with raw data never leaving the user's device. Only anonymised, encrypted patterns join the network.
+InfiniteZero is open infrastructure for a global AI commons — the way the internet itself is a public good. Millions of devices contribute quietly to shared AI models, with raw data never leaving the user's device. Only model updates are shared, not raw data. Those updates are public today; encryption is still being designed.
 
 This repository contains the DevNet setup and tooling for developers and validators building on the InfiniteZero Network protocol.
 
