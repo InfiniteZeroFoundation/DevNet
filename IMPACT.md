@@ -39,7 +39,7 @@ We treat the DevNet as a dress rehearsal for mainnet:
 
 - **Cryptoeconomic layer (P3):** staking, slashing tiers and penalties, dispute resolution, GI pool settlement, fee routing, and a geometric-decay issuance schedule, all merged to `develop`.
 - **Cross-model penalty escalation (October 2026):** validators can no longer avoid penalties by spreading missed duties across models (#193, merged in #236).
-- **Fair-launch distributor contract:** the on-chain foundation for distributing tokens to the people who run the network, with no ICO and no VC allocation.
+- **Token distributor contract:** an on-chain claim contract, built and tested. Decisions about distribution are guided by decentralisation, with no commitment to a method, amount or date.
 - **Open contributor programme:** good first issues, a tokenomics open call (#155) and a privacy research call, open to anyone.
 
 See the [roadmap](Developer/ROADMAP.md) for what's next.
@@ -54,7 +54,7 @@ See the [roadmap](Developer/ROADMAP.md) for what's next.
 | 🏅 **Edge City SHIFT Grants** | Developer grant, supported by Vitalik Buterin and co. |
 | 🏅 **Cosmos Institute** | Early development grant, supported by Brendan McCord |
 | 🎓 **UC Berkeley RDI Summit** | Selected speaker, Summit on Responsible Decentralized Intelligence |
-| 🔬 **Decentralized Research Center** | Featured project |
+| 🔬 **Decentralization Research Center** | Featured project |
 
 ---
 
