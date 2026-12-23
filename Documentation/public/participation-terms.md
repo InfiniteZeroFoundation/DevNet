@@ -1,5 +1,7 @@
 # Taking part in the InfiniteZero testnet
 
+> **Draft: legal review pending.** These terms are not final. They are open for discussion in this repository and may change.
+
 *Draft for the DevNet 3.0 cohort and the public testnet. Last updated 18 December 2026.*
 
 **What this is.** The InfiniteZero testnet is an experimental network for testing decentralized federated learning. It runs on Optimism Sepolia, a public test chain. It is not a finished product, and things will break.
