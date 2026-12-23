@@ -54,7 +54,7 @@ See the [roadmap](Developer/ROADMAP.md) for what's next.
 | 🏅 **Edge City SHIFT Grants** | Developer grant, supported by Vitalik Buterin and co. |
 | 🏅 **Cosmos Institute** | Early development grant, supported by Brendan McCord |
 | 🎓 **UC Berkeley RDI Summit** | Selected speaker, Summit on Responsible Decentralized Intelligence |
-| 🔬 **Decentralized Research Center** | Featured project |
+| 🔬 **Decentralization Research Center** | Featured project |
 
 ---
 
