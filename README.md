@@ -16,11 +16,9 @@
 
 </div>
 
-> The internet gave everyone a voice.\
-> Open source gave everyone a tool.\
-> Yet AI learns from only a fraction of the world's data.
+> **Bring AI to the data, not the data to AI.**
 >
-> **InfiniteZero lets AI learn from the rest — where it lives, for everyone.**
+> An open-source network for training AI, built so models can learn across everyday computers and apps, right where the data already is.
 
 ---
 
@@ -35,10 +33,10 @@ The protocol was previously called DIN (Decentralized Intelligence Network). You
 **Where we are today**
 
 - **DevNet 1.0 is live and experimental**, on the Optimism Sepolia test network, using test ETH. It runs the code on [`main`](https://github.com/InfiniteZeroFoundation/DevNet/tree/main). Validator nodes run 24/7 from Japan to Canada. Expect bugs, changes and resets.
-- **DevNet 2.0 is next.** This `develop` branch holds it: commit-reveal scoring, GI pool settlement, fee routing and issuance, on upgradeable contracts. It isn't deployed yet.
+- **DevNet 2.0 is next.** This `develop` branch holds it: commit-reveal scoring, GI pool settlement, fee routing and issuance, on upgradeable contracts. It isn't deployed yet. A first round has been running on contributors' own machines since December 2026.
 - **One tested example so far:** an MNIST image model runs end to end. Other model types are supported by design but not yet tested.
-- **Next:** a public testnet, then mainnet with a fully decentralised fair launch, with no ICO and no VC allocation.
-- **Privacy:** raw data stays on devices. Optional differential-privacy settings exist but are off by default and still being strengthened, so we make no formal privacy guarantee yet.
+- **Next:** an invite-only cohort of about ten validators, then a public testnet, then mainnet with a fully decentralised fair launch, with no ICO and no VC allocation.
+- **Privacy:** raw data stays on devices, but model updates are public today. Encryption is being designed. Optional differential-privacy settings exist, but they are experimental, off by default and give no formal guarantee.
 - **Governance:** decisions are made in the open today; on-chain community governance is planned after mainnet.
 
 ---
