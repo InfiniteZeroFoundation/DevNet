@@ -1,4 +1,4 @@
-import { Address, BigInt, dataSource, log } from "@graphprotocol/graph-ts"
+import { Address, BigInt, Bytes, dataSource, log } from "@graphprotocol/graph-ts"
 import {
   DINValidatorRegistered,
   Tier1BatchAuto,
@@ -11,6 +11,7 @@ import {
   T2Finalized,
   T1AggregationCommitted,
   T2AggregationCommitted,
+  DINTaskCoordinator as DINTaskCoordinatorContract,
   AuditSeedLocked,
   AggSeedLocked,
   DisputeSeedLocked,
@@ -116,6 +117,21 @@ export function handleTier1BatchCreated(event: Tier1BatchAuto): void {
   let batch = new Tier1Batch(id)
   batch.globalIteration    = gi.id
   batch.batchId            = event.params.batchId
+  let contract = DINTaskCoordinatorContract.bind(event.address)
+  let assigned = contract.try_getTier1Batch(event.params.GI, event.params.batchId)
+  if (assigned.reverted) {
+    log.warning("Tier1BatchAuto: getTier1Batch({},{}) reverted", [
+      event.params.GI.toString(),
+      event.params.batchId.toString(),
+    ])
+    batch.aggregators = null
+  } else {
+    let aggregators: Array<Bytes> = []
+    for (let i = 0; i < assigned.value.value1.length; i++) {
+      aggregators.push(Bytes.fromByteArray(assigned.value.value1[i]))
+    }
+    batch.aggregators = aggregators
+  }
   batch.finalized          = false
   batch.winningCID         = null
   batch.createdAtBlock     = event.block.number
@@ -133,6 +149,21 @@ export function handleTier2BatchCreated(event: Tier2BatchAuto): void {
   let id = tcAddress.toHex() + "-" + event.params.GI.toString()
   let batch = new Tier2Batch(id)
   batch.globalIteration    = gi.id
+  let contract = DINTaskCoordinatorContract.bind(event.address)
+  let assigned = contract.try_getTier2Batch(event.params.GI, event.params.batchId)
+  if (assigned.reverted) {
+    log.warning("Tier2BatchAuto: getTier2Batch({},{}) reverted", [
+      event.params.GI.toString(),
+      event.params.batchId.toString(),
+    ])
+    batch.aggregators = null
+  } else {
+    let aggregators: Array<Bytes> = []
+    for (let i = 0; i < assigned.value.value1.length; i++) {
+      aggregators.push(Bytes.fromByteArray(assigned.value.value1[i]))
+    }
+    batch.aggregators = aggregators
+  }
   batch.finalized          = false
   batch.globalModelCID     = null
   batch.createdAtBlock     = event.block.number

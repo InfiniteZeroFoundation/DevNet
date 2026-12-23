@@ -295,6 +295,28 @@ subgraph indexes six platform contracts plus the per-model
 `currentState` is the raw `GIstates` ordinal (`0..28`, `GIended = 28`);
 `stateTransitions` gives the full phase timeline.
 
+### Participant roles and assigned batches for a model GI
+
+The batch entities include the addresses read from their task contracts when
+the batches are created. Compare these with the registration and submission
+addresses to determine a participant's role and assignments:
+
+```graphql
+{
+  models(where: { modelId: "0" }) {
+    owner
+    globalIterations(where: { gi: "1" }) {
+      aggregatorRegistrations { validator }
+      auditorRegistrations { auditor }
+      localModelSubmissions { modelIndex client }
+      auditBatches { batchId auditors }
+      tier1Batches { batchId aggregators }
+      tier2Batches { aggregators }
+    }
+  }
+}
+```
+
 ### Unrevealed audit-score commitments
 
 ```graphql
