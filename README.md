@@ -16,11 +16,9 @@
 
 </div>
 
-> The internet gave everyone a voice.\
-> Open source gave everyone a tool.\
-> Yet AI learns from only a fraction of the world's data.
+> **Bring AI to the data, not the data to AI.**
 >
-> **InfiniteZero lets AI learn from the rest — where it lives, for everyone.**
+> An open-source network for training AI, built so models can learn across everyday computers and apps, right where the data already is.
 
 ---
 
@@ -36,9 +34,10 @@ The protocol was previously called DIN (Decentralized Intelligence Network). You
 
 - **DevNet 1.0 is live and experimental**, on the Optimism Sepolia test network, using test ETH. It runs the code on [`main`](https://github.com/InfiniteZeroFoundation/DevNet/tree/main). Validator nodes run 24/7 from Japan to Canada. Expect bugs, changes and resets.
 - **DevNet 2.0 is next.** This `develop` branch holds it: commit-reveal scoring, GI pool settlement, fee routing and issuance, on upgradeable contracts. It isn't deployed yet.
-- **One tested example so far:** an MNIST image model runs end to end. Other model types are supported by design but not yet tested.
-- **Next:** a public testnet, then mainnet with a fully decentralised fair launch, with no ICO and no VC allocation.
-- **Privacy:** raw data stays on devices. Optional differential-privacy settings exist but are off by default and still being strengthened, so we make no formal privacy guarantee yet.
+- **Two example models:** MNIST is the reference model. A [Fashion-MNIST CNN](Documentation/public/guides/fashion-mnist-cnn.md) has also completed a full local test round, with some workarounds. Other model types are supported by design but not yet tested.
+- **Next:** an invite-only cohort of about ten validators, then a public testnet, then mainnet.
+- **Token distribution:** eligibility and amounts are not set. Decisions are guided by decentralisation: open rules, measured contribution rather than privileged access, and care to avoid concentrating wealth or control. We make no commitment to a method, amount or date.
+- **Privacy:** raw data stays on devices, but model updates are public today. Encryption is being designed. Optional differential-privacy settings exist, but they are experimental, off by default and give no formal guarantee.
 - **Governance:** decisions are made in the open today; on-chain community governance is planned after mainnet.
 
 ---
@@ -48,7 +47,7 @@ The protocol was previously called DIN (Decentralized Intelligence Network). You
 | You want to… | Go to |
 | :--- | :--- |
 | **Run a node or join a training round on the live DevNet 1.0** | [Getting Started guide on `main`](https://github.com/InfiniteZeroFoundation/DevNet/blob/main/Documentation/GettingStarted.md) and [dincli 0.2.0](https://github.com/InfiniteZeroFoundation/DevNet/releases/tag/v0.2.0) |
-| **Try the DevNet 2.0 code on `develop`** | [Getting started](Documentation/public/getting-started.md) · [Setup guide](Documentation/public/setup.md) |
+| **Try the DevNet 2.0 code on `develop`** | [Getting started](Documentation/public/getting-started.md) · [Setup guide](Documentation/public/setup.md) · [Live round runbook](Documentation/public/guides/live-round-runbook.md) |
 | **Train your own model on the network** | [What can I train?](Documentation/public/what-can-be-trained.md) |
 | **Evaluate InfiniteZero for your community or organisation** | [Partner introduction](Documentation/public/partner-introduction.md) |
 | **Contribute code, docs, research or translations** | [Good first issues](https://github.com/InfiniteZeroFoundation/DevNet/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22) · [Contributing guide](Developer/CONTRIBUTING.md) · [Roadmap](Developer/ROADMAP.md) |
@@ -62,8 +61,12 @@ All documentation: [`Documentation/`](Documentation/README.md)
 | Folder | Contents |
 | :--- | :--- |
 | `foundry/` | Solidity smart contracts (staking, slashing, GI pool distribution, issuance, fair-launch distribution) and their test suite |
-| `dincli/` | The `dincli` command-line tool used by validators, clients and model owners |
+| `dincli/` | The `dincli` command-line tool used by validators, clients and model owners, its Python SDK (`sdk/`) and the `dind` daemon (`dind/`) |
 | `cache_model_0/` | The reference MNIST model and its training, auditing and aggregation services |
+| `cache_model_1/` | A second example model, a Fashion-MNIST CNN |
+| `subgraph/`, `indexer-nest/` | Indexing for on-chain protocol events (`indexer-nest/` is a comparison spike) |
+| `hardhat/` | Secondary Solidity toolchain, alongside Foundry |
+| `scripts/`, `tests/` | Helper scripts, including the preflight check, and the Python test suite |
 | `Documentation/` | What exists today: `public/` for participants, `technical/` for code readers and auditors |
 | `Developer/` | Plans, designs, tasks and process docs, including the [roadmap](Developer/ROADMAP.md) and [backlog](Developer/BACK_LOG.md) |
 
