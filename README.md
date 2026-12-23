@@ -38,7 +38,7 @@ The protocol was previously called DIN (Decentralized Intelligence Network). You
 - **DevNet 2.0 is next.** This `develop` branch holds it: commit-reveal scoring, GI pool settlement, fee routing and issuance, on upgradeable contracts. It isn't deployed yet.
 - **One tested example so far:** an MNIST image model runs end to end. Other model types are supported by design but not yet tested.
 - **Next:** a public testnet, then mainnet.
-- **Token distribution:** not decided. Decisions are guided by decentralisation: open rules, measured contribution rather than privileged access, and care to avoid concentrating wealth or control. We make no commitment to a method, amount or date.
+- **Token distribution:** eligibility and amounts are not set. Decisions are guided by decentralisation: open rules, measured contribution rather than privileged access, and care to avoid concentrating wealth or control. We make no commitment to a method, amount or date.
 - **Privacy:** raw data stays on devices. Optional differential-privacy settings exist but are off by default and still being strengthened, so we make no formal privacy guarantee yet.
 - **Governance:** decisions are made in the open today; on-chain community governance is planned after mainnet.
 
