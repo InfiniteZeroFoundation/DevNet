@@ -26,7 +26,7 @@ We think AI that reflects all of humanity may need to be built with all of human
 - **Decided in the open.** Proposals, decisions and call summaries live in [issues](https://github.com/InfiniteZeroFoundation/DevNet/issues) and [discussions](https://github.com/InfiniteZeroFoundation/DevNet/discussions).
 - **Anyone can pick up an open issue.** You don't need permission to start; the [contributing guide](../../Developer/CONTRIBUTING.md) explains how.
 - **Governance grows with the network.** The core team sets protocol parameters during testing; on-chain governance is planned after mainnet.
-- **No ICO and no VC allocation are planned.** Rewards are designed to go to the people who run the network.
+- **Decentralisation guides token decisions.** That means open rules, measured contribution rather than privileged access, and care to avoid concentrating wealth or control. We make no commitment to a method, amount or date.
 
 ## The parts of the project
 
