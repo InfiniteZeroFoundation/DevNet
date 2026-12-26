@@ -670,7 +670,7 @@ type Tier1Batch @entity {
 
   globalIteration: GlobalIteration!
   batchId: BigInt!
-  "Aggregator addresses assigned to this batch at creation time."
+  "Aggregator addresses assigned to this batch at creation time (immutable after creation). Null if the getter reverted or for batches indexed before this field was added (re-sync required)."
   aggregators: [Bytes!]
 
   t1Submissions: [T1AggregationSubmission!]! @derivedFrom(field: "tier1Batch")
@@ -696,7 +696,7 @@ type Tier2Batch @entity {
   id: ID!
 
   globalIteration: GlobalIteration!
-  "Aggregator addresses assigned to this batch at creation time."
+  "Aggregator addresses assigned to this batch at creation time (immutable after creation). Null if the getter reverted or for batches indexed before this field was added (re-sync required)."
   aggregators: [Bytes!]
 
   t2Submissions: [T2AggregationSubmission!]! @derivedFrom(field: "tier2Batch")
@@ -727,7 +727,7 @@ type AuditBatch @entity {
 
   globalIteration: GlobalIteration!
   batchId: BigInt!
-  "Auditor addresses assigned to this batch at creation time."
+  "Auditor addresses assigned to this batch at creation time (immutable after creation; reassignAuditTestDataset only updates test data). Null if the getter reverted or for batches indexed before this field was added (re-sync required)."
   auditors: [Bytes!]
 
   scoreSubmissions: [AuditScoreSubmission!]! @derivedFrom(field: "auditBatch")

@@ -1,4 +1,4 @@
-import { Address, BigInt, Bytes, dataSource, log } from "@graphprotocol/graph-ts"
+import { Address, BigInt, dataSource, log } from "@graphprotocol/graph-ts"
 import {
   DINValidatorRegistered,
   Tier1BatchAuto,
@@ -42,7 +42,7 @@ import {
   DisputeBondClaim,
   TaskCoordinatorGovernance,
 } from "../generated/schema"
-import { eventId } from "./utils"
+import { addressesToBytes, eventId } from "./utils"
 
 // ─── GI state enum ────────────────────────────────────────────────────────────
 
@@ -126,11 +126,7 @@ export function handleTier1BatchCreated(event: Tier1BatchAuto): void {
     ])
     batch.aggregators = null
   } else {
-    let aggregators: Array<Bytes> = []
-    for (let i = 0; i < assigned.value.value1.length; i++) {
-      aggregators.push(Bytes.fromByteArray(assigned.value.value1[i]))
-    }
-    batch.aggregators = aggregators
+    batch.aggregators = addressesToBytes(assigned.value.value1)
   }
   batch.finalized          = false
   batch.winningCID         = null
@@ -158,11 +154,7 @@ export function handleTier2BatchCreated(event: Tier2BatchAuto): void {
     ])
     batch.aggregators = null
   } else {
-    let aggregators: Array<Bytes> = []
-    for (let i = 0; i < assigned.value.value1.length; i++) {
-      aggregators.push(Bytes.fromByteArray(assigned.value.value1[i]))
-    }
-    batch.aggregators = aggregators
+    batch.aggregators = addressesToBytes(assigned.value.value1)
   }
   batch.finalized          = false
   batch.globalModelCID     = null

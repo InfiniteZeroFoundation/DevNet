@@ -48,7 +48,7 @@ import {
   AuditorScoreDeviation as AuditorScoreDeviationEntity,
   TaskAuditorGovernance,
 } from "../generated/schema"
-import { eventId } from "./utils"
+import { addressesToBytes, eventId } from "./utils"
 
 // ─── Context helpers ──────────────────────────────────────────────────────────
 
@@ -177,11 +177,7 @@ export function handleAuditBatchCreated(event: AuditorsBatchAuto): void {
     ])
     batch.auditors = null
   } else {
-    let auditors: Array<Bytes> = []
-    for (let i = 0; i < assigned.value.value1.length; i++) {
-      auditors.push(Bytes.fromByteArray(assigned.value.value1[i]))
-    }
-    batch.auditors = auditors
+    batch.auditors = addressesToBytes(assigned.value.value1)
   }
   batch.save()
 }
