@@ -25,6 +25,7 @@ import {
   S1SlashFractionBpsUpdated,
   S3DeviationThresholdUpdated,
   S3SlashingEnabledUpdated,
+  DINTaskAuditor as DINTaskAuditorContract,
 } from "../generated/templates/DINTaskAuditor/DINTaskAuditor"
 import {
   GlobalIteration,
@@ -47,7 +48,7 @@ import {
   AuditorScoreDeviation as AuditorScoreDeviationEntity,
   TaskAuditorGovernance,
 } from "../generated/schema"
-import { eventId } from "./utils"
+import { addressesToBytes, eventId } from "./utils"
 
 // ─── Context helpers ──────────────────────────────────────────────────────────
 
@@ -166,7 +167,19 @@ export function handleAuditorRegistered(event: DINAuditorRegistered): void {
 
 export function handleAuditBatchCreated(event: AuditorsBatchAuto): void {
   let gi = loadOrCreateGI(event.params.GI, event.block.number, event.block.timestamp)
-  loadOrCreateAuditBatch(event.params.GI, event.params.batchId, gi, event.block.number, event.block.timestamp)
+  let batch = loadOrCreateAuditBatch(event.params.GI, event.params.batchId, gi, event.block.number, event.block.timestamp)
+  let contract = DINTaskAuditorContract.bind(event.address)
+  let assigned = contract.try_getAuditorsBatch(event.params.GI, event.params.batchId)
+  if (assigned.reverted) {
+    log.warning("AuditorsBatchAuto: getAuditorsBatch({},{}) reverted", [
+      event.params.GI.toString(),
+      event.params.batchId.toString(),
+    ])
+    batch.auditors = null
+  } else {
+    batch.auditors = addressesToBytes(assigned.value.value1)
+  }
+  batch.save()
 }
 
 // AuditorsBatchesCreated is a summary event — all individual batches are

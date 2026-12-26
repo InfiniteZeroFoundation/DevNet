@@ -295,6 +295,54 @@ subgraph indexes six platform contracts plus the per-model
 `currentState` is the raw `GIstates` ordinal (`0..28`, `GIended = 28`);
 `stateTransitions` gives the full phase timeline.
 
+### Participant roles and assigned batches for a model GI
+
+The batch entities include the addresses read from their task contracts when
+the batches are created (membership is not mutated after creation;
+`reassignAuditTestDataset` only replaces test data/keys). Compare these with
+the registration and submission addresses to determine a participant's role and
+assignments. A `null` list means the view call reverted at indexing time or the
+batch was indexed before these fields were added (a fresh deploy/re-sync is
+required to backfill existing batches):
+
+```graphql
+{
+  models(where: { modelId: "0" }) {
+    owner
+    globalIterations(where: { gi: "1" }) {
+      aggregatorRegistrations { validator }
+      auditorRegistrations { auditor }
+      localModelSubmissions { modelIndex client }
+      auditBatches { batchId auditors }
+      tier1Batches { batchId aggregators }
+      tier2Batches { aggregators }
+    }
+  }
+}
+```
+
+To look up batches assigned to a specific address, filter on the array fields
+with a **lowercase** hex address (`Bytes` filters are case-sensitive):
+
+```graphql
+{
+  auditBatches(where: { auditors_contains: ["0x0000000000000000000000000000000000000000"] }) {
+    id
+    batchId
+    globalIteration { gi model { modelId } }
+  }
+  tier1Batches(where: { aggregators_contains: ["0x0000000000000000000000000000000000000000"] }) {
+    id
+    batchId
+    globalIteration { gi model { modelId } }
+  }
+  tier2Batches(where: { aggregators_contains: ["0x0000000000000000000000000000000000000000"] }) {
+    id
+    globalIteration { gi model { modelId } }
+  }
+}
+```
+
 ### Unrevealed audit-score commitments
 
 ```graphql
