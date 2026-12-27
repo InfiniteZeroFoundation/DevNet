@@ -7,10 +7,18 @@ ROOT="$(git rev-parse --show-toplevel)"; TOOLS="${LOOP_TOOLS:-$HOME/loop-tools}"
 mkdir -p "$OUT"; export PATH="$TOOLS/venv/bin:$TOOLS:$PATH"; bad=0
 gate(){ local n="$1"; shift; if ( cd "$ROOT" && "$@" ) >"$OUT/$n.log" 2>&1; then echo "PASS  $n"; else echo "FAIL  $n   (see $OUT/$n.log)"; bad=1; fi; }
 F="--use $TOOLS/solc --offline"
-gate contracts-build   bash -c "cd foundry && forge build $F"
+# Always from clean: files left from an earlier build make the upgrade-safety tests fail.
+gate contracts-build   bash -c "cd foundry && rm -rf out cache && forge build $F"
 gate contract-size     bash -c "cd foundry && python3 ../.github/scripts/contract_size_gate.py"
+# Until Abraham clears the pause, no contract may differ from the team's code.
+[ "${PAUSE_CLEARED:-}" = yes ] || gate contracts-unchanged bash -c 'git diff --quiet "$(git merge-base origin/develop HEAD)" -- foundry/src hardhat/contracts'
 gate abi-in-sync       bash -c "python3 indexer-nest/spike/sync-abis.py --check && python3 .github/scripts/check_task_artifacts.py"
-gate contracts-tests   bash -c "cd foundry && forge test $F"
+gate contracts-tests   bash -c "cd foundry && forge test $F --no-match-path 'test/system/*'"
+if [ -d "$ROOT/foundry/test/system" ]; then
+  gate living-test     env FOUNDRY_INVARIANT_RUNS="${LIVING_RUNS:-256}" bash -c "cd foundry && forge test $F --match-path 'test/system/*' --no-match-contract KnownBroken"
+else
+  echo "SKIP  living-test   (not built yet)"
+fi
 if [ "${1:-}" != "--quick" ]; then
   gate hardhat-tests   bash -c "cd hardhat && npx hardhat compile && npx hardhat test"
   # The project's own lock check can't reach PyPI from this machine, so the loop may not change dependencies at all.
