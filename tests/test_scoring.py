@@ -467,3 +467,73 @@ class TestAuditScoringPolicyManifest:
         _write_manifest(tmp_path, payload)
         with pytest.raises(ValueError, match=message):
             reference_scoring_module.load_scoring_policy(tmp_path)
+
+
+# ---------------------------------------------------------------------------
+# run_update_size_check
+# ---------------------------------------------------------------------------
+
+
+def _size_policy(min_ratio: float = 0.25, max_ratio: float = 2.0) -> dict:
+    return {
+        **DEFAULT_POLICY,
+        "eligibility_checks": {
+            **DEFAULT_POLICY["eligibility_checks"],
+            "min_update_size_ratio": min_ratio,
+            "max_update_size_ratio": max_ratio,
+        },
+    }
+
+
+def _size_check(candidate, peers, *, base=BASE_STATE, policy=None):
+    return scoring.run_update_size_check(
+        base_state=base,
+        candidate_state=candidate,
+        batch_candidate_states=[candidate, *peers],
+        policy=policy or _size_policy(),
+    )
+
+
+class TestUpdateSizeCheck:
+    def test_defaults_report_but_never_flag(self):
+        peers = [make_state(a=1.0, b=1.0) for _ in range(3)]
+        for a in (0.0, 1000.0):
+            result = _size_check(make_state(a=a, b=a), peers, policy=DEFAULT_POLICY)
+            assert result.computed is True
+            assert (result.too_small, result.too_large) == (False, False)
+
+    def test_ordinary_update_passes(self):
+        result = _size_check(make_state(a=1.1, b=1.1), [make_state(a=x, b=x) for x in (0.9, 1.0, 1.2)])
+        assert result.size_ratio == pytest.approx(1.1, abs=0.01)
+        assert (result.too_small, result.too_large) == (False, False)
+
+    def test_copy_of_current_model_is_caught_only_from_the_right_base(self):
+        """#442: in round 2 the current model is public and differs from genesis.
+        Sent back untrained, it looks ordinary measured from genesis."""
+        genesis, current = BASE_STATE, make_state(a=1.0, b=1.0)
+        peers = [make_state(a=x, b=x) for x in (1.2, 1.3, 1.25)]
+        assert _size_check(make_state(a=1.0, b=1.0), peers, base=genesis).too_small is False
+        result = _size_check(make_state(a=1.0, b=1.0), peers, base=current)
+        assert result.size_ratio == 0.0
+        assert result.too_small is True
+
+    def test_scaled_up_update_is_caught(self):
+        result = _size_check(make_state(a=-3.0, b=-3.0), [make_state(a=1.0, b=1.0) for _ in range(3)])
+        assert (result.too_small, result.too_large) == (False, True)
+
+    def test_non_finite_update_is_too_large(self):
+        result = _size_check(make_state(a=float("nan"), b=1.0), [make_state(a=1.0, b=1.0) for _ in range(3)])
+        assert result.too_large is True
+
+    def test_candidate_does_not_set_its_own_yardstick(self):
+        """The median is over peers only, so a huge update can't raise it."""
+        result = _size_check(make_state(a=100.0, b=100.0), [make_state(a=x, b=x) for x in (1.0, 1.0, 2.0)])
+        assert result.size_ratio == pytest.approx(100.0)
+
+    @pytest.mark.parametrize(
+        ("peers", "reason"),
+        [([make_state(1.0, 1.0)] * 2, "insufficient_peers:2<3"), ([make_state(0.0, 0.0)] * 3, "zero_median_norm")],
+    )
+    def test_not_computed(self, peers, reason):
+        result = _size_check(make_state(a=0.0, b=0.0), [dict(p) for p in peers])
+        assert (result.computed, result.too_small, result.too_large, result.reason) == (False, False, False, reason)

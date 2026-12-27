@@ -5,6 +5,7 @@ import json
 import logging
 import math
 import random
+import statistics
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Callable
@@ -33,6 +34,11 @@ DEFAULT_SCORING_POLICY: dict[str, Any] = {
         # empirically validated (task_210726_6 §1d).
         "min_consensus_peers": 3,
         "min_cosine_to_consensus": -1.0,
+        # Update size against the batch (run_update_size_check): shadow-mode by
+        # default. A ratio of 0 switches that side of the check off.
+        "min_size_peers": 3,
+        "min_update_size_ratio": 0.0,
+        "max_update_size_ratio": 0.0,
     },
     "metrics": {
         "primary": ["accuracy", "loss", "macro_f1", "baseline_delta"],
@@ -403,6 +409,77 @@ def run_cosine_to_consensus_check(
         computed=True,
         cosine_similarity=cosine_similarity,
         outlier=outlier,
+        reason="ok",
+    )
+
+
+@dataclass
+class UpdateSizeResult:
+    computed: bool
+    size_ratio: float | None
+    too_small: bool
+    too_large: bool
+    reason: str
+
+
+def run_update_size_check(
+    *,
+    base_state: dict[str, torch.Tensor],
+    candidate_state: dict[str, torch.Tensor],
+    batch_candidate_states: list[dict[str, torch.Tensor]],
+    policy: dict[str, Any],
+) -> UpdateSizeResult:
+    """Third eligibility signal: did this update change the model about as much as its peers did?
+
+    `size_ratio` is the update's L2 norm divided by the median norm of the
+    *other* updates in the batch. Two failures show up here that a score on
+    test data misses:
+
+    - far too small: a copy of the model the round started from, sent back
+      without training (#442). It scores as well as that model does;
+    - far too large: an update scaled up to dominate the average.
+
+    `base_state` must be the global model the round started from. Measured from
+    genesis, a copy of a later global model looks like an ordinary update.
+
+    A copy with noise added at a normal size still passes, so this is one
+    signal and not a defense against free-riding on its own. Like
+    `run_cosine_to_consensus_check`, it is informational: both ratios default
+    to 0 (off), it is not folded into `eligible`, and thresholds need testing
+    on real models first (#455).
+    """
+
+    checks = policy.get("eligibility_checks", {})
+    min_peers = int(checks.get("min_size_peers", 3))
+    min_ratio = float(checks.get("min_update_size_ratio", 0.0))
+    max_ratio = float(checks.get("max_update_size_ratio", 0.0))
+
+    candidate_vec = _flatten_update_vector(base_state, candidate_state)
+    peer_norms = []
+    for peer_state in batch_candidate_states:
+        if peer_state is candidate_state:
+            continue
+        peer_vec = _flatten_update_vector(base_state, peer_state)
+        if peer_vec.shape == candidate_vec.shape:
+            norm = float(torch.linalg.vector_norm(peer_vec).item())
+            if math.isfinite(norm):
+                peer_norms.append(norm)
+
+    if len(peer_norms) < min_peers:
+        return UpdateSizeResult(False, None, False, False, f"insufficient_peers:{len(peer_norms)}<{min_peers}")
+
+    typical = statistics.median(peer_norms)
+    if typical == 0.0:
+        return UpdateSizeResult(False, None, False, False, "zero_median_norm")
+
+    size_ratio = float(torch.linalg.vector_norm(candidate_vec).item()) / typical
+    # A NaN or infinite ratio compares false against any cap, so say so explicitly.
+    not_finite = not math.isfinite(size_ratio)
+    return UpdateSizeResult(
+        computed=True,
+        size_ratio=size_ratio,
+        too_small=min_ratio > 0 and size_ratio < min_ratio,
+        too_large=max_ratio > 0 and (not_finite or size_ratio > max_ratio),
         reason="ok",
     )
 
