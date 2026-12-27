@@ -18,13 +18,13 @@
 
 > **Bring AI to the data, not the data to AI.**
 >
-> An open-source network for training AI, built so models can learn across everyday computers and apps, right where the data already is.
+> An open-source network where people train AI together, each using their own data. Nobody has to hand it over.
 
 ---
 
 ## What is this?
 
-InfiniteZero is an open protocol for training shared AI models on data where it lives. Participants train models on their own devices with federated learning and share **model updates, not raw data**. Smart contracts on Ethereum coordinate each training round, check the work, and settle the GI pool for participating validators.
+InfiniteZero is an open protocol for training AI together, with each person's data staying on their own device. Participants train models on their own devices with federated learning and share **model updates, not raw data**. Smart contracts on Ethereum coordinate each training round, check the work, and settle the GI pool for participating validators.
 
 This repository is the **DevNet**: the smart contracts, the `dincli` command-line tool, the reference model services, and the documentation for everyone building on or running the network.
 
