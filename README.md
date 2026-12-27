@@ -90,7 +90,7 @@ Found a security issue? Please don't open a public issue. See our [security poli
 - 📄 [White Paper](https://github.com/InfiniteZeroFoundation/White-Paper)
 - 📊 [Impact and traction](IMPACT.md)
 - ❤️ [Support the network on Giveth](https://giveth.io/project/infinitezero-network)
-- ✉️ [Partnerships and grants](mailto:abrahamnash@protonmail.com)
+- ✉️ [Partnerships and grants](mailto:hello@infinitezero.network)
 
 If you use this software in research, please cite it using the **"Cite this repository"** button on the right.
 
