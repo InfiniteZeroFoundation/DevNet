@@ -24,7 +24,7 @@
 
 ## What is this?
 
-InfiniteZero is an open protocol for training AI together, with each person's data staying on their own device. Participants train models on their own devices with federated learning and share **model updates, not raw data**. Smart contracts on Ethereum coordinate each training round, check the work, and settle the GI pool for participating validators.
+InfiniteZero is an open protocol for training AI together, with each person's data staying on their own device. Participants train models on their own devices with federated learning and share **model updates, not raw data**. Smart contracts on a public blockchain coordinate each training round, check the work, and settle the GI pool for participating validators. Ethereum is where we're starting, on its Optimism network. The aim is to work with any public chain that no single party controls.
 
 This repository is the **DevNet**: the smart contracts, the `dincli` command-line tool, the reference model services, and the documentation for everyone building on or running the network.
 
