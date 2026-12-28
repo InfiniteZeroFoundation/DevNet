@@ -86,7 +86,7 @@ Reach out to the DIN-Representative through any of the following channels:
 |----------|--------------|
 | Discord  | `#model-onboarding` channel on the Infinte Zero Foundation Discord server: https://discord.gg/fSWPgdMA6 
 | Telegram Group| https://t.me/+h46VS3AnO384ZGI8 |
-| Email    | umermajeed.cto@gmail.com abrahamnash@protonmail.com |
+| Email    | umermajeed.cto@gmail.com hello@infinitezero.network |
 
 > DIN Protocol is developed and maintained by InfiniteZero Foundation
 
