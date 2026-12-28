@@ -50,6 +50,7 @@ The protocol was previously called DIN (Decentralized Intelligence Network). You
 | **Run a node or join a training round on the live DevNet 1.0** | [Getting Started guide on `main`](https://github.com/InfiniteZeroFoundation/DevNet/blob/main/Documentation/GettingStarted.md) and [dincli 0.2.0](https://github.com/InfiniteZeroFoundation/DevNet/releases/tag/v0.2.0) |
 | **Try the DevNet 2.0 code on `develop`** | [Getting started](Documentation/public/getting-started.md) · [Setup guide](Documentation/public/setup.md) |
 | **Train your own model on the network** | [What can I train?](Documentation/public/what-can-be-trained.md) |
+| **Work with DevNet from an AI assistant** | [Use DevNet from AI assistants](#use-devnet-from-ai-assistants) (community MCP server [`din-agent`](https://github.com/umermjd11/din-agent)) |
 | **Evaluate InfiniteZero for your community or organisation** | [Partner introduction](Documentation/public/partner-introduction.md) |
 | **Contribute code, docs, research or translations** | [Good first issues](https://github.com/InfiniteZeroFoundation/DevNet/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22) · [Contributing guide](Developer/CONTRIBUTING.md) · [Roadmap](Developer/ROADMAP.md) |
 
@@ -68,6 +69,24 @@ All documentation: [`Documentation/`](Documentation/README.md)
 | `Developer/` | Plans, designs, tasks and process docs, including the [roadmap](Developer/ROADMAP.md) and [backlog](Developer/BACK_LOG.md) |
 
 Since October 2026, every change to `develop` needs an approving review from someone other than its author ([MAINTAINING.md](Developer/MAINTAINING.md)), and CI runs the Solidity test suite and the Python unit tests on every push.
+
+---
+
+## Use DevNet from AI assistants
+
+[`din-agent`](https://github.com/umermjd11/din-agent) is a community-built [MCP](https://modelcontextprotocol.io) server that lets AI assistants such as Claude Code, Claude Desktop, VS Code and Cursor query DevNet in plain language: round state, participants, registered models and contract addresses. It is read-only and early (v0), does not sign transactions or store keys, and reads from the DevNet subgraph and `dincli`. It lives in its own repository, not in this one; issues and pull requests go to [umermjd11/din-agent](https://github.com/umermjd11/din-agent).
+
+Requirements: Python 3.12+, [uv](https://docs.astral.sh/uv/), and `dincli` on your `PATH` (installed from this repository) for the `dincli` tools. To connect it to Claude Code, run:
+
+```bash
+claude mcp add din-agent --scope user \
+  --env DIN_SUBGRAPH_URL=http://localhost:8000/subgraphs/name/din-protocol \
+  --env DIN_SUBGRAPH_NETWORK=sepolia_op_devnet \
+  --env DIN_DINCLI_CWD=/path/to/your/din-state \
+  -- uvx --from git+https://github.com/umermjd11/din-agent din-agent
+```
+
+`DIN_SUBGRAPH_URL` is optional: leave it out if you don't run a subgraph, and din-agent will use `dincli` only. `DIN_DINCLI_CWD` is the folder holding your `dincli` `.env`, the one with your RPC URL. See the [din-agent README](https://github.com/umermjd11/din-agent#readme) for other MCP clients, configuration, and how it handles a stale subgraph or a mismatched deployment.
 
 ---
 
