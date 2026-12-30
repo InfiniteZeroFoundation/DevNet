@@ -1,5 +1,100 @@
 # Rules that must always hold
 
-The living test checks these every night. Status: `holds`, `broken` (with its issue) or `mapped` (can't be tested here yet).
+The living test ([`foundry/test/system/`](../../../foundry/test/system)) plays the whole network at random. Money, stake, places and issuance are checked after every move; the other rules when their step is played. When a rule breaks, the message starts with its number. The latest results and how they were reached: [`workings/154-living-test`](../workings/154-living-test/story.md).
 
-Nothing is listed yet. The first piece in the [queue](../QUEUE.md) writes them.
+- `holds`: tested in every session of the loop (`gates.sh`)
+- `holds, except`: tested the same way, and today's code breaks it in the cases listed under Broken
+- `broken`: fails on today's code
+- `mapped`: can't be tested here yet
+
+```bash
+cd foundry
+forge test --match-path 'test/system/*' --no-match-contract KnownBroken     # the rules that hold
+forge test --match-path 'test/system/*' --match-contract KnownBroken        # the broken ones: every test here should fail
+bash ../Developer/loop/system/check-known-broken.sh                         # do they still fail, each for its own reason?
+forge test --match-path 'test/system/*' --match-test mostRounds -vv         # what happened, counted
+```
+
+A new machine needs `bash Developer/loop/setup.sh` first. A failing random game prints its seed; add `--fuzz-seed <seed>` to play it again. **Before these files go to `develop`:** its checks run every test, so `KnownBroken` has to be left out there, or they turn red.
+
+**In the game:** all seven shared contracts, two models at a time (five at most), 23 validators, 8 people with data, one model owner and the representative. Validators are honest, missing, copying, cheating or sloppy, and join and leave when they like. The model owner sometimes goes silent, and sometimes answers a test-data challenge falsely.
+
+**Words:** a *batch* is three people drawn for one job. A *seat* is a place in a batch. The *final batch* (T2) joins the other batches' results into the new model. *Places* count the rounds a validator is signed up for. *Jail* is a week without work. A round is *settled* when its money is shared out. A *bond* is money put down with a challenge, lost if the challenge is wrong. A *recount* is three new people computing a challenged result again. The *pass mark* is the lowest score that gets an update into the model. *Issuance* is newly made INZ.
+
+These rules describe **today's code**. The main places where the white paper says something else are under "Where the code and the paper differ".
+
+## What holds
+
+| # | Rule | From | Status and limits |
+|---|---|---|---|
+| R1 | **Money adds up.** INZ (DIN in the code) and ETH in equals out plus what is held, contract by contract. A bond is returned or forfeited, and only once | `MECHANISM_DESIGN.md` 4, 5, 8 | `holds, except` #181: if a challenge to a result is never ruled on, its bond stays locked. Nobody changes fees, splits or the token address in mid-game |
+| R2 | **Stake is accounted for.** The stake pot is what people put in, minus penalties. Anyone can ask to leave, waits seven days, and gets back all that is left. Only people with enough live stake, not leaving and not in jail, may work | Paper 5.1 rule 1; `MECHANISM_DESIGN.md` 3 | `holds`. Bans by the representative, which freeze a person's stake, aren't played |
+| R3 | **Honest work isn't punished.** Someone who did their job truthfully keeps their stake, when at least two of the three people in the batch are honest and answer | Paper 6 | `holds`. Outside that limit: #433, #194. Punished without a chance to answer: #181, #441. Honest scores here differ by at most 3 points, so it says nothing about honest people who really disagree. The owner always rules truthfully on challenged results here (#181 is about that trust). Honest people who can't work when their turn comes do pay; see question 1 |
+| R4 | **Penalties follow the rules.** Only people drawn for a job lose stake, for a listed reason, by the set amount. Half is burned, half goes to the treasury | `MECHANISM_DESIGN.md` 4 | `holds, except` #434, #439. The penalty for a score far from the middle is off by default; the test switches it on for every second model |
+| R5 | **Rounds move on.** If enough people do their jobs, every step works, and the round ends with a model | Paper 5.1 steps 1 to 11, 9.2 | `holds, except` #222, #440, #431. If a round stops for a reason not listed under Broken, the test fails |
+| R6 | **The honest answer wins** when most of a batch is honest and answers. The score is the middle one, only updates that pass are combined, and the result most people opened stands | Paper 5.1 steps 6 to 9, 6 | `holds, except` #194. Files are stand-ins; nothing is really trained |
+| R7 | **Nobody is paid twice**, or without having answered. In a finished round everyone can collect their exact share, and only rounding is left | `MECHANISM_DESIGN.md` 5 | `holds`. A stuck round pays nobody (#222). Someone whose answer was false still gets a share, as decided in #309 |
+| R8 | **Places are given back**, once, when the owner releases them after the round | `MECHANISM_DESIGN.md` 3 | `holds, except` #222: after a stuck round, or with an owner who never does it, they stay taken |
+| R9 | **Jobs are separate and drawn.** No address is auditor and aggregator in one round, sits in two seats, or gets in without stake. Each draw comes from the block announced for it, and the seats follow the draw. Every update that has a place is used once | Paper, Roles and terms; 5.1 rules 1 and 3, steps 4 and 7 | `holds, except` #432 and #466. When someone has left, only who may sit is checked, not the exact seat. Doesn't test how random the draw is, or two people sending the same file, or an auditor scoring their own update (#410) |
+| R10 | **Answers are sealed, and everyone waits their turn.** Nobody can change, copy, repeat or add an answer late, act outside a phase, or use another's powers. Unpaid or stopped models can't start a round | Paper 5.1 steps 1, 6, 8 and 9, 6, 8.2 | `holds`. Every restricted function of the nine contracts is tried by three kinds of stranger, but not upgrades |
+| R11 | **People with data stake nothing.** They need no INZ, and each address sends one update a round | Paper 3.2.4 | `holds`. They still pay the chain's own fee (#416) |
+| R12 | **Issuance follows its schedule**, once a round, falls, and stops at the end. Only approved, running models get it | `MECHANISM_DESIGN.md` 7 | `holds, except` #238. The paper's schedule is a different one; see below. Played with shorter periods, for the next round only |
+
+## Broken
+
+Each has a test in `KnownBroken.t.sol` that fails today. The first test in that file plays the same round with everyone present, and passes.
+
+| Rule | What breaks it | Issue |
+|---|---|---|
+| R5, R8 | Two of three people in a batch don't answer. Or in the final batch. Or the model owner disappears. Or too few auditors or aggregators sign up. A year later, the round still can't end. (The issue is about silent batches; the way out is the same) | #222 |
+| R5 | One or two updates come in, or none (which the issue doesn't mention). Everyone does their job, and the round freezes | #440 |
+| R5 | Three updates, and only three aggregators sign up. The round finishes and pays out, without a model | #431 |
+| R3 | One cheat, one honest person and one missing, and the cheat's seat comes first. The false result stands and the honest person loses their stake. (The paper's own tie rule leads here, 5.1 step 8. **Needs a decision first**) | #433 |
+| R3, R6 | Two cheats outvote an honest person. The false result is later proven. The honest person isn't made whole, and the false result stays in the model. (The paper says nothing about giving stake back. **Needs a decision first**) | #194 |
+| R3 | A challenge is upheld and three people are drawn to recompute. The contract gives them no way to answer. The owner stays silent, and all three pay | #181 |
+| R3 | An auditor challenges the test data, and the challenge is upheld. They are still punished for not scoring | #441 |
+| R4 | Any authorized contract takes stake from someone who never joined its model | #434 |
+| R4 | A result is proven false. It should cost the whole stake (decided), and costs the minimum. **Not before #181:** today the model owner's word is the only proof | #439 |
+| R9 | Four updates are accepted. One is left out of the model, and nobody is told | #432 |
+| R9 | Seven updates come in. Two batches take six. Nobody ever scores the seventh, and nobody is told | #466 |
+| R12 | A passer-by spends a model's whole issuance on rounds that will never happen | #238 |
+
+## Mapped
+
+| What | Who does what, and where trust and money move | If it fails | What it would take to test |
+|---|---|---|---|
+| Raw data stays with its holder | The person's own device trains; only an update leaves it. The model's code should run cut off from the network and from wallet keys (paper 2.1, 5.1) | The promise the whole design rests on is broken | A test of the client itself, with hostile training code (#404) |
+| Anyone can bring a model | A model owner registers under public rules; the representative approves (paper 2.1, 8.2) | One account decides who may train | People's process (#185, #434) |
+| Real training on real devices | A person's device trains on their own data | Slow, uneven or missing updates; the round has too few (#440) | Rounds with real devices (paper 9.5) |
+| The same file from different machines | Aggregators compute the same average; a different file costs stake (paper 5.1 step 8, 9.1) | Honest people pay for rounding | Many kinds of hardware (#405, PR #430) |
+| Fair scores | The model owner's test data decides what counts as good | Unusual but honest updates are turned away | Real, uneven data (#406, #455) |
+| Auditors who guess | The middle score hides a likely guess | Paid for no work | Planted updates with known scores (#458) |
+| Opening and closing phases on time | The model owner opens and closes each phase. The paper names this as trust that remains (6) | A round waits, or stops (#222) | The timeout policy, once the design in PR #337 is merged |
+| Files that stay reachable | Someone keeps every file on IPFS until the round is over | Auditors can't score, and pay for it (#401) | A full round on a local machine with files taken away |
+| Privacy of updates | Updates are to be sealed to the round's validators. Today they are open (#393). Even sealed, those validators can read them, so it's no guarantee of privacy (paper, Table 3) | Others can read an update | Built first (#394) |
+| Bans and upgrades | One account can ban people and replace the shared contracts | Everything depends on it | Can be played here; not done yet |
+
+## Where the code and the paper differ
+
+**Decided, not built yet**
+
+1. **Pay for validators.** The paper (8.1, 5.1 step 1): a fee in the chain's own currency, and issuance added to stake. The code: one pot in INZ (#340, #424).
+2. **Pay for people with data.** The paper (3.4.2, 5.1 rule 7): optional, in a stablecoin, never in INZ. The code's starting setting gives them 60% of the pot, issuance included (#283).
+3. **Issuance.** The paper (8.1): a fixed amount per period for the whole network, whatever the number of models. The code: an amount per model and per round, which stops after a set number of rounds (#425).
+4. **A proven false result.** The paper (8.1): the whole stake, and removal. The code: the minimum stake (#439).
+
+**Differs, or isn't settled**
+
+5. **Scores far from the middle** are penalized in the paper (5.1 step 6), which calls this what holds auditors to honest work. In the code it is off until the limit has been measured (#38, #458).
+6. **A false aggregate** is, in the paper (8.1), shown by a fresh group's recomputation. In the code the model owner's word is enough (#181).
+7. **The last round** is announced and scored on all the test data in the paper (5.1 rule 5, 5.2 step 3). The code has none (#443).
+8. **A silent owner in a test-data challenge** is penalized in the paper (5.1 rule 4). In the code nothing is taken if the round is settled before the time to answer runs out. The living test counts how often a challenge is upheld with nothing taken.
+9. **The treasury** gets 5% of each round's pot in the code. The paper gives the fee to validators, after any share for public goods (#454).
+10. **False answers** are still paid in the code (decided, #309). The paper pays the validators "who did the work".
+
+**Questions for people**
+
+1. Should someone pay for a missed duty they couldn't help, such as a power cut, a delayed transaction, a file nobody can fetch (#401), or a penalty from another model that left them with too little stake? Today they do.
+2. Should a round be allowed to settle while a test-data challenge is still open?
+3. When no two answers match, should anyone lose stake? The paper's rules say yes (#433). And should an honest person get their stake back once the result that outvoted them is proven false (#194)?
+4. When a round stops, who bears the cost, without rewarding whoever caused it (paper 9.2, PR #337)?
