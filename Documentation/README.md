@@ -17,6 +17,7 @@ Documentation for the DIN Protocol DevNet as implemented on the `develop` branch
 | [What can I train on DIN?](public/what-can-be-trained.md) | DevNet 2.0 model fit, custom services, practical limits, and the path to trying a new task |
 | [About InfiniteZero](public/about.md) | Why we're building it, how the project works, and its parts |
 | [Explore DIN with your community](public/partner-introduction.md) | A short introduction for groups considering a testnet trial |
+| [What goes on-chain](public/on-chain-data.md) | What each role records permanently on the public chain, and what it can reveal about you |
 | [Setup Guide](public/setup.md) | Installing and configuring `dincli`: venv, wallet, network, logging, demo mode, IPFS |
 | [CLI Reference](public/cli-reference.md) | Common `dincli` reference across all roles |
 | [Manifest](public/manifest.md) | The per-model `manifest.json`: metadata, services, contract addresses |
