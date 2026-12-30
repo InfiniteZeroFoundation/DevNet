@@ -956,6 +956,10 @@ abstract contract SystemRound is SystemPowers {
                 if (r.openResult[_k(r.seats[group][i], group)] != 0) opened++;
             }
             if (opened >= 2) continue;
+            for (uint256 i = 0; i < 3; i++) {
+                address a = r.seats[group][i];
+                if (r.openResult[_k(a, group)] == 0 && _persona(m, gi, a) == Persona.Honest) _whyAbsent(m, gi, a);
+            }
             _mustFail(
                 x.owner,
                 address(x.tc),

@@ -546,6 +546,7 @@ contract SystemHandler is SystemRound {
             }
         }
         bool upheld;
+        uint256 purse = token.balanceOf(d.challenger);
         if (vm.getBlockNumber() > d.expires) {
             _mustFail(
                 x.owner,
@@ -576,6 +577,7 @@ contract SystemHandler is SystemRound {
             upheld = how != 0;
         }
         x.auditorHolds -= d.bond;
+        assertEq(token.balanceOf(d.challenger) - purse, upheld ? d.bond : 0, "R1: the challenger's bond went astray");
         d.active = false;
         if (upheld) {
             d.awaitingNewData = true;
