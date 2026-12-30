@@ -1,0 +1,31 @@
+commit 79e332f425407ca247b0c8efbe09827bc504723d (loop/testnet, with loop/154-living-test at f04695a015613869f6d6027b6e22dbd2e37c5160 merged in)
+command: LIVING_RUNS=2560 $HOME/loop-tools/gates.sh
+
+Wed Dec 30 09:00:32 UTC 2026
+PASS  contracts-build
+PASS  contract-size
+PASS  contracts-unchanged
+PASS  abi-in-sync
+PASS  contracts-tests
+PASS  living-test
+PASS  hardhat-tests
+PASS  deps-unchanged
+PASS  dependencies
+FAIL  python-lint   (see <scratch>/gates3/python-lint.log)
+PASS  python-tests
+PASS  doc-links
+Wed Dec 30 09:35:42 UTC 2026
+
+== before any change (loop/testnet at b452042) ==
+PASS  contracts-build
+PASS  contract-size
+PASS  contracts-unchanged
+PASS  abi-in-sync
+PASS  contracts-tests
+SKIP  living-test   (not built yet)
+PASS  hardhat-tests
+PASS  deps-unchanged
+PASS  dependencies
+PASS  python-lint
+PASS  python-tests
+PASS  doc-links

@@ -1,0 +1,68 @@
+commit 79e332f425407ca247b0c8efbe09827bc504723d; FOUNDRY_INVARIANT_RUNS=2560
+No files changed, compilation skipped
+Ran 1 test for test/system/LivingTest.t.sol:IssuanceTest
+[PASS] test_issuanceFallsOnScheduleAndStops() (gas: 28310789)
+Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 2.26ms (1.58ms CPU time)
+Ran 1 test for test/system/KnownBroken.t.sol:HandPlayedRoundTest
+[PASS] test_roundWithEveryonePresentEndsWithAModel() (gas: 7441769)
+Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 9.38ms (7.25ms CPU time)
+Ran 3 tests for test/system/LivingTest.t.sol:LivingTest
+[PASS] invariant_theRulesAlwaysHold() (runs: 2560, calls: 384000, reverts: 0)
+╭---------------+-------------------+-------+---------+----------╮
++================================================================+
+╰---------------+-------------------+-------+---------+----------╯
+[PASS] test_mostRoundsReachTheEnd() (gas: 3143)
+[PASS] test_nobodyUsesAnothersPower() (gas: 161048812)
+Suite result: ok. 3 passed; 0 failed; 0 skipped; finished in 1605.90s (1616.84s CPU time)
+Ran 3 test suites in 1605.91s (1605.91s CPU time): 5 tests passed, 0 failed, 0 skipped (5 total tests)
+
+== what happened in 60 fixed games ==
+Logs:
+  rare, may be zero:
+    stuck: too few aggregators (#222) 1
+    challenge left open, bond locked (#181) 0
+    known unfair penalty: two cheats agreed against one honest (#194) 1
+  games played                             60
+  games with at least one full round       60
+    rounds started 700
+    rounds finished 495
+    rounds finished with a model 433
+    rounds finished without a model (#431) 62
+    round stuck for a known reason 205
+    stuck: a batch did not answer (#222) 32
+    stuck: final batch did not answer (#222) 14
+    stuck: fewer than three accepted (#440) 72
+    stuck: no update was scored (#440) 15
+    stuck: too few auditors (#222) 47
+    owner silent for a while 199
+    honest majority scored an update 3029
+    a false result was accepted 16
+    penalty: missed duty 549
+    penalty: different result 90
+    penalty: score far from the middle 28
+    jailed for repeated misses 19
+    back from jail 11
+    asked to leave 132
+    left with their stake 1441
+    paid 5085
+    second claim refused 90
+    places given back 495
+    issuance 461
+    result challenged 62
+    known unfair penalty: no two answers matched, and a cheat came first (#433) 14
+    known unfair penalty: recount group had no way to answer (#181) 6
+    false result proven 5
+    test data challenge upheld 368
+    seat theft refused 45
+    copied answer refused 318
+    late seal refused 1128
+    closed challenge stayed closed 279
+    issuance in its last period 95
+    issuance finished 126
+    liked by most, but below the pass mark 10
+    updates never scored: no batch for them (#466) 374
+    accepted updates left out: no batch for them (#432) 129
+    honest but absent: asked to leave, or part of the stake 10
+    no penalty for the owner: the round was settled first 273
+
+Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 10.79s (10.78s CPU time)

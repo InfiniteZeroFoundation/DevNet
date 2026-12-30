@@ -1,0 +1,100 @@
+import sys,os,re,subprocess,shutil,json,time
+B='/path/to/scratch'
+F=B+'/foundry'; P=B+'/pristine_src'
+TC,TA,VS='DINTaskCoordinator','DINTaskAuditor','DinValidatorStake'
+EM,DC,FR,MR,TR='DinEmission','DinCoordinator','DinFeeRouter','DINModelRegistry','DinTreasury'
+# id, contract, function, old, new  (old must be unique inside the function; whitespace-insensitive)
+M=[
+('C13',TC,'expireDispute','if (d.finalized) revert TC_DisputeAlreadyFinalized();',''),
+('C14',TC,'resolveDispute','if (d.resolved) revert TC_DisputeAlreadyResolved();',''),
+('A13',TA,'revealAuditScore','if (score > 100) revert TA_ScoreOutOfRange();',''),
+('C1',TC,'finalizeT1Aggregation','if (votes > maxVotes)','if (votes >= maxVotes)'),
+('C2',TC,'finalizeT2Aggregation','totalAggregatorWeight[_GI]++;',''),
+('C3',TC,'commitT1Aggregation','if (GIstate != GIstates.T1AggregationStarted)','if (GIstate != GIstates.T1AggregationStarted && GIstate != GIstates.T1AggregationRevealStarted)'),
+('C4',TC,'registerDINaggregator','if (isDINAggregator[_GI][msg.sender]) revert TC_AggregatorAlreadyRegistered();',''),
+('C5',TC,'settleRecomputation','if (d.finalized) revert TC_DisputeAlreadyFinalized();',''),
+('C6',TC,'lockAuditSeed','keccak256(abi.encodePacked(bh, _GI, "AUD"))','keccak256(abi.encodePacked(_GI, "AUD"))'),
+('C7',TC,'resolveDispute',') external onlyOwner {',') external {'),
+('C8',TC,'registerDINaggregator','if (GIstate != GIstates.DINaggregatorsRegistrationStarted) revert TC_AggregatorsRegistrationNotOpen();',''),
+('C9',TC,'openDispute','finalizedAt = tier2FinalizedAt[_GI][batchId];','finalizedAt = tier1FinalizedAt[_GI][batchId];'),
+('C10',TC,'settleRecomputation','if (submittedCID != disputedCID) continue;',''),
+('C11',TC,'startT2AggregationReveal','external onlyOwner onlyCurrentGI(_GI)','external onlyCurrentGI(_GI)'),
+('C12',TC,'lockAggSeed','if (block.number <= seedBlock) revert TC_AggSeedBlockNotMined();',''),
+('A1',TA,'finalizeEvaluation','(sub.eligible && median >= params.passScore)','sub.eligible'),
+('A2',TA,'commitAuditScore','if ( dintaskcoordinatorContract.GIstate() != GIstates.LMSevaluationStarted )','if ( dintaskcoordinatorContract.GIstate() != GIstates.LMSevaluationStarted && dintaskcoordinatorContract.GIstate() != GIstates.LMSevaluationRevealStarted )'),
+('A3',TA,'registerDINAuditor','if (isRegisteredAuditor[_GI][msg.sender]) revert TA_AuditorAlreadyRegistered();',''),
+('A4',TA,'updatePassScore',') external onlyTaskCoordinator {',') external {'),
+('A5',TA,'_storeTestData','encryptedTestDataKey[gi][batchId][batch.auditors[i]] = encryptedKeys[i];','encryptedTestDataKey[gi][batchId][batch.auditors[0]] = encryptedKeys[i];'),
+('A6',TA,'_storeTestData','testDataCommitments[gi][batchId] = commitment;','if (testDataCommitments[gi][batchId] == bytes32(0)) testDataCommitments[gi][batchId] = commitment;'),
+('A7',TA,'_medianOf','(scores[count / 2 - 1] + scores[count / 2]) / 2','scores[count / 2]'),
+('A8',TA,'slashAuditors','if (deviation > s3DeviationThreshold)','if (deviation >= s3DeviationThreshold)'),
+('A9',TA,'resolveTestDataDispute','if (block.number > d.expiresAtBlock) revert TA_DisputeWindowClosed();',''),
+('A10',TA,'_upholdTestDataDispute','giRewardPool[gi] -= penalty;',''),
+('A11',TA,'_tryFinalizeEligibility','yesVotes >= params.minEligibilityQuorum','yesVotes * 2 >= totalVotes'),
+('A12',TA,'submitLocalModel','modelCID: _clientModel','modelCID: bytes32(modelIndex)'),
+('S1',VS,'unstake','if (validator.pendingWithdrawals > 0) revert PendingWithdrawalExists();',''),
+('S2',VS,'jailValidator',') external onlySlasherContract {',') external {'),
+('S3',VS,'slashPartial','s5EscalationEpoch[validator]++;',''),
+('S4',VS,'slashPartial','delete _partialSlashTimes[validator];',''),
+('S5',VS,'_trimAndRecordPartialSlash','if (giIndex - ring[i] >= window)','if (giIndex - ring[i] > window)'),
+('S6',VS,'_applySlash','uint256 slashableStake = v.activeStake + v.pendingWithdrawals;','uint256 slashableStake = v.activeStake;'),
+('S7',VS,'decrementActiveRegistration','external onlySlasherContract','external'),
+('S8',VS,'claimUnstaked','if (validator.status == ValidatorStatus.Blacklisted) { revert ValidatorIsBlacklisted(); }',''),
+('S9',VS,'addSlasherContract',') external onlyDinCoordinator {',') external {'),
+('E1',EM,'fundGI','if (modelRegistry.modelDisabled(modelId)) revert ModelDisabledForEmission(modelId);','modelId;'),
+('E2',EM,'fundGI','if (!exists) revert UnregisteredTaskAuditor(taskAuditor);','exists;'),
+('E3',EM,'_advanceEpoch','(state.currentEmissionPerGI * decayBps)','(initialEmissionPerGI * decayBps)'),
+('D1',DC,'addSlasherContract','external onlyOwner','external'),
+('D2',DC,'mintEmission','totalMinted += amount;',''),
+('F1',FR,'routeFeeETH','uint256 treasuryAmt = (msg.value * s.treasuryBps) / BPS_DENOMINATOR; uint256 validatorPoolAmt = (msg.value * s.validatorPoolBps) / BPS_DENOMINATOR;','uint256 treasuryAmt = (msg.value * s.validatorPoolBps) / BPS_DENOMINATOR; uint256 validatorPoolAmt = (msg.value * s.treasuryBps) / BPS_DENOMINATOR;'),
+('F2',FR,'routeFeeETH','accruedEth[keccak256("validatorPool")] += validatorPoolAmt;','accruedEth[keccak256("validatorPool")] += msg.value;'),
+('F3',FR,'routeFeeETH','payable(treasury).call','payable(owner()).call'),
+('R1',MR,'requestModelRegistration','uint256 overpayment = msg.value - requiredFee;','uint256 overpayment = 0;'),
+('R2',MR,'disableModel','external onlyOwner','external'),
+('R3',MR,'requestModelRegistration','if (IOwnable(taskAuditor).owner() != msg.sender) revert NotOwnerOfTaskAuditor();',''),
+('T1',TR,'withdrawETH','external onlyOwner nonReentrant','external nonReentrant'),
+]
+M=[m for m in M if m]
+M+=[
+('X1',TC,'autoCreateTier1AndTier2','maxHasT2 && activeCount >= (t1cnt + 1) * T1_AGGREGATORS_PER_BATCH','maxHasT2 && activeCount == rLen'),
+('X2',TC,'closeLMsubmissions','uint64(block.number) + disputeSeedDelay','uint64(block.number) - 1'),
+('X3',TC,'autoCreateTier1AndTier2','if (mLen - mPtr < T1_MODELS_PER_BATCH) { modelsToAssign = mLen - mPtr; }','modelsToAssign = 2;'),
+('X4',TC,'_slashBatch','if (cid != finalCID)','if (cid != finalCID || j == 0)'),
+('X5',EM,'fundGI','if (state.currentEpoch >= maxEpochs) revert EmissionExhausted();',''),
+('X6',TA,'claimReward','if (rewardClaimed[gi][msg.sender]) revert TA_RewardAlreadyClaimed();',''),
+('X7',TC,'releaseGIRegistrationSlots','if (registrationSlotsReleased[_GI]) revert TC_SlotsAlreadyReleased();',''),
+('X8',TA,'registerDINAuditor','if (dintaskcoordinatorContract.isDINAggregator(_GI, msg.sender)) revert TA_DualRoleNotAllowed();',''),
+]
+def restore():
+    for f in [x for x in os.listdir(P) if os.path.isfile(f'{P}/{x}')]:
+        if open(f'{P}/{f}','rb').read()!=open(f'{F}/src/{f}','rb').read(): shutil.copyfile(f'{P}/{f}',f'{F}/src/{f}')
+def rx(s): return r'\s*'.join(re.escape(t) for t in re.findall(r'\w+|[^\w\s]',s))
+def mutate(m):
+    _,c,fn,old,new=m; s=open(f'{P}/{c}.sol').read()
+    ms=list(re.finditer(r'\n    function '+re.escape(fn)+r'\s*\(',s)); assert ms,m[0]
+    a=ms[-1].start(); b=s.index('\n    }\n',a)+7
+    body=s[a:b]; hits=list(re.finditer(rx(old),body)); assert len(hits)==1,(m[0],'hits',len(hits))
+    h=hits[0]; return s[:a]+body[:h.start()]+new+body[h.end():]+s[b:]
+def run(tag,src=None,c=None):
+    shutil.rmtree(F+'/cache/invariant',ignore_errors=True); shutil.rmtree(F+'/cache/fuzz',ignore_errors=True)
+    restore()
+    if src: open(f'{F}/src/{c}.sol','w').write(src)
+    e=dict(os.environ,PATH='/root/loop-tools:'+os.environ['PATH'],FOUNDRY_INVARIANT_RUNS='64',FOUNDRY_INVARIANT_SHRINK_RUN_LIMIT='0')
+    t=time.time()
+    try:
+        r=subprocess.run(['forge','test','--use','/root/loop-tools/solc','--offline','--match-path','test/system/*','--no-match-contract','KnownBroken'],cwd=F,env=e,capture_output=True,text=True,timeout=1500); o=r.stdout+r.stderr
+    except subprocess.TimeoutExpired as x: o='TIMEOUT'
+    finally: restore()
+    open(f'{B}/work/{tag}.log','w').write(o)
+    fails=list(dict.fromkeys(l.strip()[:260] for l in o.splitlines() if '[FAIL' in l))
+    st='SURVIVED' if (re.search(r'4 tests passed, 0 failed',o)) else 'CAUGHT' if fails else 'BUILD/OTHER'
+    line=f'{tag}\t{st}\t{int(time.time()-t)}s\t{" || ".join(fails)}'
+    print(line,flush=True); open(f'{B}/work/results.txt','a').write(line+'\n')
+if __name__=='__main__':
+    ids=sys.argv[1:]
+    if ids==['check']:
+        for m in M: mutate(m)
+        print(len(M),'ok'); sys.exit()
+    for m in M:
+        if not ids or m[0] in ids: run(m[0],mutate(m),m[1])
+    print('ALLDONE',flush=True)
