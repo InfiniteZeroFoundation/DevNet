@@ -394,7 +394,7 @@ abstract contract SystemRound is SystemPowers {
         // auditors came, is never looked at.
         uint256 left = r.clients.length;
         assertEq(seated, _fits(left, n), "R9: updates were left out that had a place");
-        if (seated < left) _note("updates never scored: no batch for them");
+        if (seated < left) _note("updates never scored: no batch for them (#466)");
     }
 
     /// @dev The published shuffle: from the end down, swap with a place chosen by

@@ -448,16 +448,16 @@ contract KnownBrokenTest is HandPlayed {
 
     // ── R9: every accepted update counts ─────────────────────────────────────
 
-    /// @dev No issue yet when this was written; see RULES.md. Seven updates come
+    /// @dev #466. Seven updates come
     ///      in. Two batches take six, and nobody ever looks at the seventh.
-    function test_new_everyUpdateIsScored() public {
+    function test_466_everyUpdateIsScored() public {
         _toScoring(6, 7);
         uint256 seated;
         for (uint256 b = 0; b < ta.AuditorsBatchCount(1); b++) {
             (,, uint256[] memory idx,) = ta.getAuditorsBatch(1, b);
             seated += idx.length;
         }
-        assertEq(seated, 7, "R9: an update was never scored, and nobody was told");
+        assertEq(seated, 7, "R9 #466: an update was never scored, and nobody was told");
     }
 
     /// @dev #432. Four updates are accepted, one is left out, nobody is told.

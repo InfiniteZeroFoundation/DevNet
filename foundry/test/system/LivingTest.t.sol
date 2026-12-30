@@ -85,7 +85,7 @@ contract LivingTest is Test {
             "issuance in its last period",
             "issuance finished",
             "liked by most, but below the pass mark",
-            "updates never scored: no batch for them",
+            "updates never scored: no batch for them (#466)",
             "accepted updates left out: no batch for them (#432)",
             "honest but absent: asked to leave, or part of the stake",
             "no penalty for the owner: the round was settled first"
