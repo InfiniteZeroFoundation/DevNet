@@ -11,8 +11,9 @@ import "../../src/DINShared.sol";
 import {SystemPlayers} from "./SystemPlayers.sol";
 
 /// @title Everything that only one party may do.
-/// @notice Every restricted function of all nine contracts, with the refusal a
-///         stranger must get. When a contract gains a restricted function, add
+/// @notice Every function of the nine contracts that only an owner or another
+///         contract may call, with the refusal a stranger must get. Jobs that
+///         belong to a seat are tried in SystemHandler instead. When a contract gains a restricted function, add
 ///         it here. Not on the list: upgrades, which go through the proxies' own
 ///         admin contracts, and DinFairLaunchDistributor, which isn't part of
 ///         the network the deploy script sets up.

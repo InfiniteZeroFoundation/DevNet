@@ -185,15 +185,13 @@ abstract contract HandPlayed is SystemBase {
         }
     }
 
-    /// @dev Whoever may rule on challenges: the model owner today, perhaps the
-    ///      representative later (#181).
+    /// @dev The model owner rules on challenges today. Whether fresh, randomly
+    ///      drawn validators should do it instead is open (paper 9.1, #181). If
+    ///      that changes, this step has to change too.
     function _rule(bytes memory data) internal {
         vm.prank(owner);
         (bool ok,) = address(tc).call(data);
-        if (ok) return;
-        vm.prank(rep);
-        (ok,) = address(tc).call(data);
-        require(ok, "setup: nobody could rule on the challenge");
+        require(ok, "setup: the owner could not rule on the challenge");
     }
 
     function _upholdFirstBatch() internal {
@@ -229,7 +227,8 @@ contract HandPlayedRoundTest is HandPlayed {
 }
 
 /// @title Rules that today's code breaks, each on GitHub.
-/// @notice EVERY TEST HERE IS EXPECTED TO FAIL until its issue is fixed. Each
+/// @notice EVERY TEST HERE IS EXPECTED TO FAIL until its issue is fixed, or (for
+///         #433 and #194) decided another way. Each
 ///         one states what should be true, and takes the shortest road to the
 ///         place where it isn't. They run apart from the living test, so that
 ///         an old problem can't hide a new one:
@@ -367,6 +366,19 @@ contract KnownBrokenTest is HandPlayed {
         _upholdFirstBatch();
         _proveFirstBatchFalse();
         assertEq(stake.slashableStakeOf(who[2]), MIN_STAKE, "R3 #194: proven right, and still punished");
+    }
+
+    /// @dev #194. The other half: the result that was proven false still counts.
+    function test_194_provenFalseResultLeavesTheModel() public {
+        _toCombining(6, 3);
+        _combineT1(0, _all(FALSE_RESULT));
+        _owner("finalizeT1Aggregation(uint256)");
+        vm.prank(auds[0]);
+        tc.openDispute(1, DINTaskCoordinator.TierKind.Tier1, 0);
+        vm.roll(vm.getBlockNumber() + 8);
+        tc.lockDisputeSeed(1, DINTaskCoordinator.TierKind.Tier1, 0);
+        _upholdFirstBatch();
+        _proveFirstBatchFalse();
         (,,,, bytes32 result) = tc.getTier1Batch(1, 0);
         assertTrue(result != FALSE_RESULT, "R6 #194: proven false, and still part of the model");
     }
@@ -418,7 +430,9 @@ contract KnownBrokenTest is HandPlayed {
     /// @dev #439. Decided: a proven false result costs the whole stake. The code
     ///      takes the minimum. DON'T fix this before #181: today "proven" means
     ///      the model owner said so, and the paper (8.1) asks for a fresh group's
-    ///      recomputation. This test must then go through that recomputation.
+    ///      recomputation. A file that is only rounded
+    ///      differently must not count as false. This test must then go through
+    ///      that recomputation.
     function test_439_provenFalseResultCostsTheWholeStake() public {
         _toCombining(6, 3);
         (, address[] memory who,,,) = tc.getTier1Batch(1, 0);
