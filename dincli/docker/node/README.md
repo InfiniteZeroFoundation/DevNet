@@ -126,7 +126,7 @@ survives restarts/upgrades).
 docker compose exec din-node dincli system init
 # configure-network saves the network from the global --network flag (it is not
 # interactive; with no flag it defaults to "local"):
-docker compose exec din-node dincli --network sepolia_devnet system configure-network
+docker compose exec din-node dincli --network sepolia_op_devnet system configure-network
 docker compose exec din-node dincli system register-wallet --connect   # register + activate your wallet
 # For a local Hardhat devnet, use a plaintext demo wallet instead:
 #   docker compose exec din-node dincli system configure-demo --mode yes
