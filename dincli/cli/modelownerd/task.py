@@ -12,7 +12,7 @@ task_app = typer.Typer(help="task-level commands")
 @task_app.command("create-task-dir")
 def create_task_dir(ctx: typer.Context, task_coordinator_address: str = typer.Option(None, "--taskCoordinator", help="Task coordinator address")):
 
-    effective_network, w3, account, console = ctx.obj.get_en_w3_account_console()
+    effective_network, w3, console = ctx.obj.get_en_w3_console()
     task_coordinator_address = resolve_task_coordinator_address(
         effective_network, task_coordinator_address, console
     )
@@ -29,7 +29,7 @@ def cache_default_artifacts(
     ctx: typer.Context,
     task_coordinator_address: str = typer.Option(None, "--taskCoordinator", help="Task coordinator address"),
 ):
-    effective_network, w3, account, console = ctx.obj.get_en_w3_account_console()
+    effective_network, w3, console = ctx.obj.get_en_w3_console()
     task_coordinator_address = resolve_task_coordinator_address(
         effective_network, task_coordinator_address, console
     )

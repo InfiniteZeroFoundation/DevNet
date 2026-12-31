@@ -240,7 +240,7 @@ def show(
     gi: int = typer.Option(None, "--gi", help="Global iteration number"),
 ):
     
-    effective_network, w3, account, console = ctx.obj.get_en_w3_account_console(model_id)
+    effective_network, w3, console = ctx.obj.get_en_w3_console(model_id)
     
     taskCoordinator_contract, taskauditor_contract = ctx.obj.get_deployed_din_task_coordinator_contract(True, model_id), ctx.obj.get_deployed_din_task_auditor_contract(True, model_id)
     

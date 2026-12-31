@@ -13,8 +13,9 @@ Documentation for the DIN Protocol DevNet as implemented on the `develop` branch
 
 | Document | Purpose |
 |---|---|
-| [Getting Started](public/getting-started.md) | Onboarding guide for Model_0 on the live devnet (`sepolia-op-devnet`) |
+| [Getting Started](public/getting-started.md) | Onboarding guide for Model_0 on the live devnet (`sepolia_op_devnet`) |
 | [What can I train on DIN?](public/what-can-be-trained.md) | DevNet 2.0 model fit, custom services, practical limits, and the path to trying a new task |
+| [About InfiniteZero](public/about.md) | Why we're building it, how the project works, and its parts |
 | [Explore DIN with your community](public/partner-introduction.md) | A short introduction for groups considering a testnet trial |
 | [Setup Guide](public/setup.md) | Installing and configuring `dincli`: venv, wallet, network, logging, demo mode, IPFS |
 | [CLI Reference](public/cli-reference.md) | Common `dincli` reference across all roles |
@@ -36,6 +37,7 @@ One guide per network role: [Clients](public/roles/clients.md) · [Auditors](pub
 - [Keystore Migration](public/guides/keystore-migration.md) — migrating from plaintext `.env` keys to encrypted keystores
 - [IPFS](public/guides/ipfs.md) — configuring the IPFS backend (node, Filebase, or custom provider)
 - [Client Onboarding](public/guides/client-onboarding.md) — model-owner-to-client onboarding instructions
+- [Live Round Runbook](public/guides/live-round-runbook.md) — run one multi-machine GI end to end: roles, real commands, and edge cases
 
 ## Technical documentation
 

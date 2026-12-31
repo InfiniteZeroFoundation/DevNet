@@ -146,7 +146,7 @@ def test_claim_skips_an_already_claimed_gi(sent):
     rewards.claim(ctx, model_id=0, gi=2)
 
     assert sent == []
-    assert "already claimed" in ctx.obj.console.text()
+    assert "already credited" in ctx.obj.console.text()
 
 
 def test_withdraw_sends_claim_rewards(sent):

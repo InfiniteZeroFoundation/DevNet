@@ -88,16 +88,16 @@ def system(
     if ctx.invoked_subcommand in ["register-wallet", "connect-wallet", "connect-demo-wallet", "init", "welcome", "where", "configure-network", "configure-demo", "configure-ipfs", "read-wallet", "show-index", "din-info", "import-deployments", "configure-logging", "dump-abi", "reset-all", "todo", "dataset", "send-eth", "run-worker-counting", "run-node-counting", "list-accounts", "set-wallet", "bridge-eth", "verify-deployment"]:
         return
 
-    effective_network, w3, account, console = ctx.obj.get_en_w3_account_console()
-
-    
-    # Early exit if neither balance flag is set
+    # Early exit if neither balance flag is set. Subcommands that sign resolve
+    # the wallet themselves, so read-only subcommands never touch the keystore.
     if not (eth_balance):
         return  # let subcommands run, or do nothing
-    
+
     if address:
+        effective_network, w3, console = ctx.obj.get_en_w3_console()
         target_address = w3.to_checksum_address(address)
     else:
+        effective_network, w3, account, console = ctx.obj.get_en_w3_account_console()
         target_address = account.address
     console.print(f"\n[green]Target Account Address:[/green] {target_address}")
     
@@ -966,7 +966,7 @@ def din_info(ctx: typer.Context,
 ):
 
     # Resolve effective network
-    effective_network, _, _, console = ctx.obj.get_en_w3_account_console()
+    effective_network, _, console = ctx.obj.get_en_w3_console()
 
     try:
         addresses = get_platform_addresses(ctx.obj.session)
@@ -1745,7 +1745,7 @@ def distribute_mnist(
     Download MNIST and distribute it across N clients (IID split).
     """
 
-    effective_network, w3, account, console = ctx.obj.get_en_w3_account_console(model_id)
+    effective_network, w3, console = ctx.obj.get_en_w3_console(model_id)
 
     if (not task_coordinator_address or not task) and not model_id:
         if not task_coordinator_address:
@@ -2003,7 +2003,7 @@ def get_registry_fee(
     fee_type: str = typer.Option(None, "--fee-type", "-f", help="Type of fee to retrieve [model-registry, manifest-update]"),
     model_type: str = typer.Option(None, "--model-type", "-m", help="Type of model [proprietary, open-source]"),
 ):
-    effective_network, w3, account, console = ctx.obj.get_en_w3_account_console()
+    effective_network, w3, console = ctx.obj.get_en_w3_console()
     
     DINModelRegistry_Contract = ctx.obj.get_deployed_din_registry_contract()
 

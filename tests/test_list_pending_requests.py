@@ -17,7 +17,7 @@ import pytest
 
 import dincli.cli.dinrep as dindao_module
 
-SUBGRAPH_URL = "http://graph.example:8000/subgraphs/name/din-protocol/graphql"
+SUBGRAPH_URL = "http://graph.example:8000/subgraphs/name/din-protocol"
 
 
 @pytest.fixture(autouse=True)
@@ -67,7 +67,7 @@ def _make_ctx(w3=None):
     registry_contract.functions.totalManifestRequests.return_value.call.return_value = 0
 
     ctx_obj = MagicMock()
-    ctx_obj.get_en_w3_account_console.return_value = ("local", w3, MagicMock(), _Console())
+    ctx_obj.get_en_w3_console.return_value = ("local", w3, _Console())
     ctx_obj.get_deployed_din_registry_contract.return_value = registry_contract
 
     ctx = MagicMock()

@@ -28,7 +28,9 @@
 #        npm run create:local
 #        npm run deploy:local
 #
-#   5. Query at http://localhost:8000/subgraphs/name/din-protocol/graphql
+#   5. Browse the playground at http://localhost:8000/subgraphs/name/din-protocol/graphql
+#      Scripts and DIN_SUBGRAPH_URL POST to the URL without /graphql:
+#        http://localhost:8000/subgraphs/name/din-protocol
 #
 # Teardown
 # ────────

@@ -253,9 +253,7 @@ def test_read_din_per_eth_reads_the_rate_and_reports_both_forms(monkeypatch):
             "O",
             (),
             {
-                "get_en_w3_account_console": lambda self: (
-                    "local", None, None, _Console()
-                ),
+                "get_en_w3_console": lambda self: ("local", None, _Console()),
                 "get_deployed_din_coordinator_contract": lambda self: _Coordinator(),
             },
         )()

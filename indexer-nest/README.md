@@ -245,7 +245,7 @@ those too. CI runs `sync-abis.py --check` after `forge build`.
 ## dincli's read path
 
 Today dincli reads the subgraph in one place: `_query_subgraph` in `dincli/cli/dinrep.py`, a POST to
-`DIN_SUBGRAPH_URL` (default `http://localhost:8000/subgraphs/name/din-protocol/graphql`). It returns
+`DIN_SUBGRAPH_URL` (opt-in, no default; locally `http://localhost:8000/subgraphs/name/din-protocol`). It returns
 `None` on any error and the caller falls back to RPC. It makes two queries: unprocessed
 `modelRegistrationRequests` (`requestId requester isOpenSource feePaid`) and unprocessed
 `manifestUpdateRequests` (`requestId model { modelId } requester feePaid`). The nest has both as views,

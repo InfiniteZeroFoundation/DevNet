@@ -183,7 +183,7 @@ def read_din_per_eth_rate(ctx: typer.Context):
     `buy` spends ETH at whatever rate is live at the time, so this is the only
     way to know what a given amount will mint before committing to it.
     """
-    effective_network, w3, account, console = ctx.obj.get_en_w3_account_console()
+    effective_network, w3, console = ctx.obj.get_en_w3_console()
     din_coordinator_contract = ctx.obj.get_deployed_din_coordinator_contract()
 
     raw = din_coordinator_contract.functions.dinPerEth().call()

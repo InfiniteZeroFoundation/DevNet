@@ -251,7 +251,7 @@ def dispute_test_data(
         console.print(f"[bold red]✗ You aren't an auditor of GI {ref_gi} batch {batch_id}.[/bold red]")
         raise typer.Exit(1)
     if task_auditor_contract.functions.giRewardSnapshot(ref_gi).call()[4]:
-        console.print(f"[bold red]✗ GI {ref_gi}'s rewards are already settled; it can't be disputed.[/bold red]")
+        console.print(f"[bold red]✗ GI {ref_gi}'s pool is already settled; it can't be disputed.[/bold red]")
         raise typer.Exit(1)
     if task_auditor_contract.functions.testDataCommitments(ref_gi, batch_id).call() == b"\x00" * 32:
         console.print(f"[bold red]✗ No test data has been assigned to batch {batch_id} yet.[/bold red]")

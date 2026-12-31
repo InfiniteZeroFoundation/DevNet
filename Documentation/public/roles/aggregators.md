@@ -150,9 +150,9 @@ There is a single T2 batch, so `reveal-t2` takes no `--batch`.
 
 ---
 
-## 4. Rewards
+## 4. Claim Your GI Pool Share
 
-After the Model Owner ends the GI, credit your share of its reward pool and withdraw it:
+After the Model Owner ends the GI, credit your share of its pool and withdraw it:
 
 ```bash
 # Credit your share for an ended GI

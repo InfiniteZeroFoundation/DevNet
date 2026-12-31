@@ -163,7 +163,7 @@ def add_slasher(
 @registry_app.command("total-models")
 def total_models(ctx: typer.Context,
     ):
-    effective_network, w3, account, console = ctx.obj.get_en_w3_account_console()
+    effective_network, w3, console = ctx.obj.get_en_w3_console()
 
     DINModelRegistry_Contract = ctx.obj.get_deployed_din_registry_contract()
 
@@ -477,7 +477,7 @@ def _print_source(console, network: str, from_subgraph: bool) -> None:
 @registry_app.command("list-pending-requests")
 def list_pending_requests(ctx: typer.Context, req_type: str = typer.Option(None, "--type", "-t", help="Type of request: 'model' or 'manifest'")):
     """Get all unprocessed Model and ManifestUpdate requests."""
-    effective_network, w3, account, console = ctx.obj.get_en_w3_account_console()
+    effective_network, w3, console = ctx.obj.get_en_w3_console()
     DINModelRegistry_Contract = ctx.obj.get_deployed_din_registry_contract()
     normalized_type = req_type.lower() if req_type else None
 
@@ -561,7 +561,7 @@ def explore_request(
     request_id: int = typer.Argument(..., help="Request ID to explore")
 ):
     """Explore a specific ModelRequest or ManifestUpdateRequest."""
-    effective_network, w3, account, console = ctx.obj.get_en_w3_account_console()
+    effective_network, w3, console = ctx.obj.get_en_w3_console()
     DINModelRegistry_Contract = ctx.obj.get_deployed_din_registry_contract()
     normalized_type = req_type.lower()
 

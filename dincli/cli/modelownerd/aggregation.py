@@ -70,7 +70,7 @@ def show_t1_batches(
     gi: int = typer.Option(None, "--gi", help="Global iteration number"),
     detailed: bool = typer.Option(False, "--detailed", help="Show detailed information"),
 ):
-    effective_network, w3, account, console = ctx.obj.get_en_w3_account_console(model_id)
+    effective_network, w3, console = ctx.obj.get_en_w3_console(model_id)
 
     task_coordinator_Contract = ctx.obj.get_deployed_din_task_coordinator_contract(True, model_id)
 
@@ -131,7 +131,7 @@ def show_t2_batches(
     gi: int = typer.Option(None, "--gi", help="Global iteration number"),
     detailed: bool = typer.Option(False, "--detailed", help="Show detailed information"),
 ):
-    effective_network, w3, account, console = ctx.obj.get_en_w3_account_console(model_id)
+    effective_network, w3, console = ctx.obj.get_en_w3_console(model_id)
 
     task_coordinator_Contract = ctx.obj.get_deployed_din_task_coordinator_contract(True, model_id)
 

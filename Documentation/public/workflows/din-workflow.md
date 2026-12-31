@@ -12,7 +12,7 @@ The DIN-Representative deploys the seven DIN platform contracts, each behind a t
 4. DinModelRegistry
 5. DinTreasury — custodial holding contract for ETH and ERC20 assets
 6. DinFeeRouter — splits the protocol fees swept to it (ETH and DIN) between the treasury and the other fee buckets
-7. DinEmission — the per-GI protocol reward subsidy, on a geometric decay schedule; a model owner can fund a GI's reward pool from it (`dincli model-owner rewards fund-emission`)
+7. DinEmission — the per-GI DIN issuance subsidy, on a geometric decay schedule; a model owner can add issuance to a GI pool from it (`dincli model-owner rewards fund-emission`)
 
 `dincli system din-info` prints the deployed addresses for the active network.
 

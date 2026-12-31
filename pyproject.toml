@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.12"
 authors = [
   { name = "Umer Majeed", email = "umermjd11@gmail.com"},
-  { name = "Abraham Nash", email = "abrahamnash@protonmail.com"}
+  { name = "Abraham Nash", email = "hello@infinitezero.network"}
 ]
 license = { text = "MIT" }
 keywords = ["blockchain", "federated-learning", "privacy", "cli", "fastapi", "DIN"]

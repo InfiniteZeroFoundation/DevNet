@@ -96,12 +96,12 @@ def start(
         console.print(f"[red]❌ Invalid GI request:[/red] Expected {curr_gi + 1}, got {target_gi}")
         raise typer.Exit(1)
 
-    # startGI reverts with TC_GIRewardPoolNotFunded on an empty pool; check
+    # `startGI` reverts with `TC_GIRewardPoolNotFunded` on an empty pool; check
     # before the pass-score evaluation below.
     task_auditor = ctx.obj.get_deployed_din_task_auditor_contract(False, model_id)
     if task_auditor.functions.giRewardPool(target_gi).call() == 0:
-        console.print(f"[red]❌ GI {target_gi}'s reward pool is empty, so it can't start.[/red]")
-        console.print(f"[yellow]Fund it first: dincli model-owner rewards deposit {model_id} --gi {target_gi} --amount <DIN> (or `rewards fund-emission`).[/yellow]")
+        console.print(f"[red]❌ GI {target_gi}'s pool is empty, so it can't start.[/red]")
+        console.print(f"[yellow]Fund it first: `dincli model-owner rewards deposit {model_id} --gi {target_gi} --amount <DIN>` (or `dincli model-owner rewards fund-emission {model_id} --gi {target_gi}`).[/yellow]")
         raise typer.Exit(1)
 
     console.print(f"[bold green]🚀 Starting global iteration {target_gi}[/bold green]")
@@ -279,7 +279,7 @@ def show_registered_auditors(
     model_id: int = typer.Argument(..., help="Model ID"),
     gi: int = typer.Option(None, "--gi", help="Global iteration number"),
 ):    
-    effective_network, w3, account, console = ctx.obj.get_en_w3_account_console(model_id)
+    effective_network, w3, console = ctx.obj.get_en_w3_console(model_id)
     
     task_coordinator = ctx.obj.get_deployed_din_task_coordinator_contract(True, model_id)
     
@@ -304,7 +304,7 @@ def show_registered_aggregators(
     model_id: int = typer.Argument(..., help="Model ID"),
     gi: int = typer.Option(None, "--gi", help="Global iteration number"),
 ):
-    effective_network, w3, account, console = ctx.obj.get_en_w3_account_console(model_id)
+    effective_network, w3, console = ctx.obj.get_en_w3_console(model_id)
     
     # === 1. Contract & State Validation ===
     task_coordinator = ctx.obj.get_deployed_din_task_coordinator_contract(True, model_id)

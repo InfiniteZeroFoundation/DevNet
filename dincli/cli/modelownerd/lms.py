@@ -40,7 +40,7 @@ def show_models(
     model_id: int = typer.Argument(..., help="Model ID"),
     gi: int = typer.Option(None, "--gi", help="Global iteration to use"),
 ):
-    effective_network, w3, account, console = ctx.obj.get_en_w3_account_console(model_id)
+    effective_network, w3, console = ctx.obj.get_en_w3_console(model_id)
 
     taskCoordinator_contract, taskAuditor_contract = ctx.obj.get_deployed_din_task_coordinator_contract(True, model_id), ctx.obj.get_deployed_din_task_auditor_contract(True, model_id)
     curr_GI, curr_GIstate = ctx.obj.get_current_gi_and_state(taskCoordinator_contract)

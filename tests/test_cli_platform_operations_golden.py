@@ -14,9 +14,10 @@ config/keystore/RPC is mocked at the SDK boundary: the interactive signer
 developer's real `~/.config/dincli/config.json` — e.g. a configured
 `wallet_name` — can't change the captured output), and (for `read-stake`)
 `get_contract_instance`. Everything above that boundary — the root
-callback's "Active Network:" line, `get_en_w3_account_console()`'s wallet/w3
-lines, the stake contract address line, the command's own output — runs for
-real.
+callback's "Active Network:" line, the wallet/w3 lines from
+`get_en_w3_account_console()` (read-stake) or the w3 line from
+`get_en_w3_console()` (din-info, which is read-only since issue 417), the
+stake contract address line, the command's own output — runs for real.
 """
 from pathlib import Path
 
@@ -103,7 +104,14 @@ def _invoke(args):
 # din-info — five selector flags + the no-flag default
 # ---------------------------------------------------------------------------
 
+# din-info is read-only: it prints no wallet line and never resolves the signer.
 _DIN_INFO_HEADER = (
+    "Active Network: local\n"
+    "✓ Active Web3: https://rpc.example.com/v1/****\n"
+)
+
+# read-stake still reads the active account's stake, so it shows the wallet.
+_ACCOUNT_HEADER = (
     "Active Network: local\n"
     "✓ Active Wallet: default (0x1111111111111111111111111111111111111111)\n"
     "✓ Active Web3: https://rpc.example.com/v1/****\n"
@@ -194,7 +202,7 @@ def test_din_info_default_shows_only_configured_optional_addresses(monkeypatch):
 # ---------------------------------------------------------------------------
 
 _READ_STAKE_HEADER = (
-    _DIN_INFO_HEADER
+    _ACCOUNT_HEADER
     + "✓ DIN Stake contract address:  0xA51c1fc2f0D1a1b8494Ed1FE312d7C3a78Ed91C0\n"
 )
 
@@ -252,7 +260,7 @@ def test_dintoken_read_stake_prints_address_as_configured_lowercase(monkeypatch)
     assert result.exit_code == 0
     lower_addr = real["local"]["stake"].lower()
     assert result.output == (
-        _DIN_INFO_HEADER
+        _ACCOUNT_HEADER
         + f"✓ DIN Stake contract address:  {lower_addr}\n"
         + " Account's DIN token stake:  15 DinTokens\n"
     )
@@ -334,7 +342,6 @@ def test_din_info_missing_network_fails_clean_not_with_a_traceback():
     result = _invoke(["--network", "sepolia_devnet", "system", "din-info"])
     assert result.output == (
         "Active Network: sepolia_devnet\n"
-        "✓ Active Wallet: default (0x1111111111111111111111111111111111111111)\n"
         "✓ Active Web3: https://rpc.example.com/v1/****\n"
         "Network 'sepolia_devnet' is not configured in din_info.json.\n"
     )

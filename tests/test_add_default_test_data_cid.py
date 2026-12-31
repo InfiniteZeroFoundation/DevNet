@@ -23,7 +23,7 @@ def fetched(monkeypatch, tmp_path):
 
 def _ctx(tmp_path):
     return SimpleNamespace(obj=SimpleNamespace(
-        get_en_w3_account_console=lambda: ("local", None, None, _Console()),
+        get_en_w3_console=lambda: ("local", None, _Console()),
         get_model_base_dir=lambda model_id: tmp_path / f"model_{model_id}",
     ))
 
