@@ -117,20 +117,28 @@ def upsert_issue(title: str, body: str, dry_run: bool) -> None:
 # ----------------------------------------------------------------------- welcome
 
 
+def has_earlier_item(kind: str, author: str, number: int) -> bool:
+    """True if `author` already opened a lower-numbered issue (or PR) of this kind.
+
+    Only lower numbers count. Two items opened before either job has run would
+    otherwise each see the other as history, and both welcomes would be skipped.
+    """
+    items = gh(f"repos/{REPO}/issues?state=all&creator={author}&per_page=100", paginate=True)
+    return any(
+        ("pull_request" in i) == (kind == "pr") and i["number"] < number
+        for i in items
+    )
+
+
 def welcome(kind: str, number: int, author: str, association: str) -> int:
     if is_bot(author):
         return 0
-    if kind == "pr":
-        first = association in {"FIRST_TIME_CONTRIBUTOR", "FIRST_TIMER"}
-    else:
-        if association not in {"NONE", "FIRST_TIME_CONTRIBUTOR", "FIRST_TIMER"}:
-            return 0
-        earlier = [
-            i for i in gh(f"repos/{REPO}/issues?state=all&creator={author}&per_page=100", paginate=True)
-            if "pull_request" not in i and i["number"] != number
-        ]
-        first = not earlier
-    if not first:
+    # A brand-new author can be reported as NONE as well as FIRST_TIME_CONTRIBUTOR,
+    # for pull requests too, so the history check below decides whether they are new.
+    if association not in {"NONE", "FIRST_TIME_CONTRIBUTOR", "FIRST_TIMER"}:
+        print(f"{author} is {association}, not a newcomer; no welcome")
+        return 0
+    if has_earlier_item(kind, author, number):
         print(f"{author} is not a first-time {kind} author; no welcome")
         return 0
 

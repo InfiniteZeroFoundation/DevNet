@@ -14,7 +14,7 @@ How decisions are made in InfiniteZero, who makes them today, and how that is me
 | Decision | How it's made | Where it's recorded |
 | :--- | :--- | :--- |
 | Protocol rules (Core, Interface, Economics) | An InfiniteZero Protocol Proposal (IZP), agreed by rough consensus after a Last Call | [IZPs repository](https://github.com/InfiniteZeroFoundation/IZPs) |
-| Mechanism design (slashing, tokenomics, fees, scoring) during DevNet | Approved by @umeradl, decided with @abrahamnash | The issue or PR ([mechanism sign-off](Developer/MAINTAINING.md#mechanism-sign-off)) |
+| Mechanism design (slashing, tokenomics, fees, scoring) during DevNet | Approved by @umeradl, decided with @abrahamnash. For Umer's own mechanism PRs (from `umermjd11`), @abrahamnash gives the sign-off instead, because @umeradl can't approve his own work, and a peer still approves the PR | The issue or PR ([mechanism sign-off](Developer/MAINTAINING.md#mechanism-sign-off)) |
 | Code changes to `develop` | One approving review from someone other than the author; a second sign-off for `foundry/src/**` | The PR ([MAINTAINING.md](Developer/MAINTAINING.md)) |
 | Maintenance process | Proposed in a Discussion, then a PR to `Developer/MAINTAINING.md` | [MAINTAINING.md](Developer/MAINTAINING.md) |
 | How the project is governed and funded (process, treasury, the Foundation) | A **Meta** IZP | [IZPs repository](https://github.com/InfiniteZeroFoundation/IZPs) |
