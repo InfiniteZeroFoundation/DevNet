@@ -449,3 +449,59 @@ endpoint with matching finalized-log history and a separately operated IPFS
 pinning service or Kubo node with replicated cohort CIDs and gateway access.
 Verify RPC catch-up and CID upload/retrieval through the fallback before
 calling it ready. Operator selection and failover measurements are pending.
+
+### Cohort validation record (pending)
+
+Use the [incident runbook](../../../Documentation/technical/incident-response-runbook.md)
+and [role confirmation](https://github.com/InfiniteZeroFoundation/DevNet/discussions/388#discussioncomment-20602005).
+Santiago owns infrastructure with Robbert as backup. Robbert owns communications
+with Santiago as backup. Confirm the cohort support channel in the invitation
+and acknowledge questions within one working day. Keep access details private.
+
+1. Obtain the signed-off DevNet 2.0 deployment record from Umer. Check chain
+   11155420, deployment block, token and stake **proxy** addresses, and each
+   task coordinator. Do not reuse the candidate run or DevNet 1.0 defaults.
+   Compare code at those addresses and one known event against the explorer.
+   Check both RPCs support finalized blocks, historical logs with the combined
+   address/topic filter and the selected batch size. Compare block hash and
+   logs over the same finalized range. Record a safe batch size and confirm
+   catch-up outpaces new blocks even after throttling.
+2. Match dind's loopback health snapshot to that list. Check network, fresh
+   checked_at, advancing RPC height, GI and phase at that height per task.
+   The scanner checks chain ID but the GI detector only detects network
+   changes after its first sample. Agree thresholds with operators, including
+   slow manual phases. Run one monitor with persistent state per deployment.
+   Supervise stderr, queue age and cursor lag externally. Failed polls and
+   delivery failures do not themselves page through the webhook.
+3. After private access and approval, schedule a labelled drill with Robbert.
+   Use an isolated queue and synthetic examples of all four events through
+   the approved HTTPS adapter. Confirm phone receipt, acknowledgement time
+   and no duplicates on a repeated key. Check adapter 2xx means accepted
+   delivery. Record UTC, event IDs, recipients' confirmation and gaps privately.
+   Separately reconcile the running scanner with real finalized events and
+   dind observations without inducing a slash or a stall.
+4. Measure per-account consumption during a representative round. For each
+   quota window budget 100 × per-validator-round work plus 10 × shared round
+   work for the full exercise, prorating only for actual rounds in that window.
+   Add continuous monitoring, indexer backfill and retry traffic separately.
+   At 15 s refresh, ten one-model daemons alone request roughly 172,800
+   logical reads/day (height and two calls per refresh), before Web3 overhead.
+   Add up to three logical scanner calls per poll in steady state. Measure
+   actual method-weighted units, receipt polls, sends, peak requests/second,
+   concurrency and 429 recovery. A healthy indexer can lag (#420). Compare
+   indexed time and height with an independent chain head.
+5. For IPFS sum retained unique bytes and pins across rounds, plus repeated
+   downloads, uploads, gateway egress and burst concurrency including retries.
+   Trial an independent OP Sepolia account (e.g. Alchemy if independent of
+   primary) and a separately operated Kubo node with replicated pins. Verify
+   a new synthetic upload, cold retrieval of existing CIDs and byte hashes
+   from both paths, then resume RPC scanning from a copied cursor in isolation.
+   For each primary and fallback record plan, window, measured peak, projected
+   total, limit, agreed reserve and failover duration. Pass only if each fits
+   with reserve and the drills succeed. Unknown limits remain unverified.
+
+Offline regression check from the repository root with test dependencies installed:
+
+```sh
+python -m pytest -q tests/test_cohort_monitor.py tests/test_gi_monitor.py tests/test_dind_health.py
+```

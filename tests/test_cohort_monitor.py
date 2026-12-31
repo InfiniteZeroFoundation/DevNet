@@ -60,3 +60,31 @@ def test_finalized_polls_spike_edges_and_delivery_retry(tmp_path, monkeypatch):
                                            "stalled", "recovered"]
     assert [e["block"] for e in sent[1:3]] == [2, 7]
     assert all(c.args == ("https://fake.invalid",) for c in post.call_args_list)
+    assert all(c.kwargs["headers"]["Idempotency-Key"] == c.kwargs["json"]["id"]
+               and c.kwargs["allow_redirects"] is False and c.kwargs["timeout"] == 5
+               for c in post.call_args_list)
+
+
+def test_rpc_failure_replays_range_once_and_rejects_deployment_change(tmp_path):
+    args = SimpleNamespace(chain_id=11155420, batch_blocks=10, token="token", stake="stake",
+                           mint_wei=100, window_blocks=5, slash_count=2)
+    db = sqlite3.connect(tmp_path / "alerts.db")
+    settings = {"chain_id": args.chain_id, "token": args.token, "stake": args.stake}
+    monitor.initialize(db, settings, 100)
+    eth = Mock()
+    eth.get_block.return_value.number = 105
+    slash = log(monitor.SLASH, "stake", 103, 0, 1)
+    eth.get_logs.side_effect = [requests.HTTPError("429"), [slash, slash]]
+    with pytest.raises(requests.HTTPError):
+        monitor.scan(db, eth, args)
+    assert db.execute("SELECT next_block FROM progress").fetchone() == (100,)
+    monitor.scan(db, eth, args)
+    expected = {"fromBlock": 100, "toBlock": 105, "address": ["token", "stake"],
+                "topics": [[monitor.Web3.to_hex(monitor.MINT), monitor.Web3.to_hex(monitor.SLASH)]]}
+    assert [call.args[0] for call in eth.get_logs.call_args_list] == [expected, expected]
+    assert db.execute("SELECT next_block FROM progress").fetchone() == (106,)
+    assert db.execute("SELECT block,count FROM slashes").fetchall() == [(103, 1)]
+    assert not db.execute("SELECT id FROM alerts").fetchall()
+    with pytest.raises(ValueError, match="separate state file"):
+        monitor.initialize(db, dict(settings, stake="other"), 100)
+    db.close()
