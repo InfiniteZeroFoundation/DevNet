@@ -74,7 +74,7 @@ Here is how to build your images, run the `din-node` container, and monitor Dock
    docker compose exec din-node dincli system init
    
    # Set the network
-   docker compose exec din-node dincli system configure-network --network sepolia_devnet 
+   docker compose exec din-node dincli system configure-network --network sepolia_op_devnet
 
    # Configure and connect a demo wallet (or use register-wallet for your own keys)
    docker compose exec din-node dincli system configure-demo --mode yes
