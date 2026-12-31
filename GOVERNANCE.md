@@ -16,6 +16,7 @@ How decisions are made in InfiniteZero, who makes them today, and how that is me
 | Protocol rules (Core, Interface, Economics) | An InfiniteZero Protocol Proposal (IZP), agreed by rough consensus after a Last Call | [IZPs repository](https://github.com/InfiniteZeroFoundation/IZPs) |
 | Mechanism design (slashing, tokenomics, fees, scoring) during DevNet | Approved by @umeradl, decided with @abrahamnash. For Umer's own mechanism PRs (from `umermjd11`), @abrahamnash gives the sign-off instead, because @umeradl can't approve his own work, and a peer still approves the PR | The issue or PR ([mechanism sign-off](Developer/MAINTAINING.md#mechanism-sign-off)) |
 | Code changes to `develop` | One approving review from someone other than the author; a second sign-off for `foundry/src/**` | The PR ([MAINTAINING.md](Developer/MAINTAINING.md)) |
+| Cutting a release (pushing a `v*` tag) | @umeradl only, as in [what stays with Umer](Developer/MAINTAINING.md#6-what-stays-with-umer). The release workflow checks who pushed the tag and publishes nothing for anyone else | [Release workflow](.github/workflows/release-notes.yml) |
 | Maintenance process | Proposed in a Discussion, then a PR to `Developer/MAINTAINING.md` | [MAINTAINING.md](Developer/MAINTAINING.md) |
 | How the project is governed and funded (process, treasury, the Foundation) | A **Meta** IZP | [IZPs repository](https://github.com/InfiniteZeroFoundation/IZPs) |
 | Conduct | The Code of Conduct, enforced by the people it names | [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) |
