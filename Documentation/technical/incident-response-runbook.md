@@ -209,6 +209,15 @@ The comms lead posts in the Telegram community (main channel) and a pinned GitHu
 
 Within 5 working days of a SEV1 or SEV2, the incident lead publishes a short, blameless post-mortem as a GitHub Discussion, and opens an issue for every follow-up action. Blameless means it describes what happened and why the system allowed it, not who to blame.
 
+Before closing the review, answer one question: **which alert should have fired, and why didn't it?** Each answer points to a different fix:
+
+| Why it didn't fire | What to fix | Example |
+| :--- | :--- | :--- |
+| The signal wasn't collected | Add logging or emit the event — not a new alert rule | Off-chain or model-service failure where no event is emitted or recorded yet |
+| The signal existed, but nothing watched it | Add a check to the monitor, generalized to the failure class (not just a replay of the exact transaction) | Contract events such as `GIFunded`, `EmissionMinted`, `SlasherContractRemoved`, `MintCapUpdated`, `ManifestUpdated`, or `ValidatorBlacklisted` that `cohort_monitor.py` does not watch today |
+| A rule existed, but was too narrow or noisy | Fix the rule logic, threshold, or exclusion | A mint/slash threshold that flags a single spike but misses repeated smaller events |
+| The alert fired and was dismissed or missed | Fix the alert message, runbook note, or handoff context — not the rule | Unclear wording, missing lever caveats (such as mint cap `0` meaning unlimited), or a handoff across uncovered hours |
+
 ~~~markdown
 # Post-mortem: [title], [date]
 
@@ -225,6 +234,11 @@ Severity: SEV[n] · Duration: [start] to [end] (UTC) · Incident lead: [name]
 
 ## Root cause
 [Why it happened, and why existing checks didn't catch it.]
+
+## Detection gap
+- Alert that should have fired: [which monitor/rule, or "none yet"]
+- Why it didn't fire: [not collected / not watched / too narrow or noisy / fired and dismissed]
+- General fix (not just a replay of this incident): [logging / new monitor check / threshold change / alert or runbook note]
 
 ## What went well / what didn't
 - ...
@@ -250,7 +264,7 @@ Tick these off before the invite-only cohort starts.
 - [ ] Every lever in Emergency levers practised once on the DevNet 2.0 rehearsal
 - [ ] Communication templates saved where the comms lead can post them quickly
 - [ ] The scam-warning message and official links pinned in Telegram
-- [ ] One tabletop rehearsal done, with findings recorded
+- [ ] One tabletop rehearsal done, including the detection-gap question above, with findings recorded
 
 ## Known gaps
 
