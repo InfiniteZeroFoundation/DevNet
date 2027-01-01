@@ -2,6 +2,22 @@
 
 Newest first. One entry per session.
 
+## 1 January 2027: the living test, second session (#154, #36)
+
+- **Piece 1, status `proven`.** Branch `loop/154-living-test`, merged into `loop/testnet`, with the newest `develop`. No contract changed. [Story and evidence](workings/154-living-test/story.md).
+- **Five more rounds of critics** (8 sub-agents, all on Opus; Fable wasn't needed because no contract changed).
+  - Round 4: a fresh test breaker got 24 of 38 new bugs past the test. A fresh rule checker found five claims that weren't right.
+  - Round 5: another got 14 of 20 past it, mostly calls made for another round.
+  - Round 6: a third, with bugs picked before looking at the test, got 5 of 20 past it. None was serious.
+  - Round 7: the aims critic doesn't block. The rule checker found one thing nobody tried.
+  - Round 8: a last rule checker found no gap in the test, one missing line on the rules page, and some wording.
+- **Fixed:** all of it. 133 of the 134 planted bugs are caught; the other changes a function nobody calls.
+- **Checks:** all pass on both branches, including 2,560 random games.
+- **Raised on GitHub:** #470 (banning someone during a round can stop that round from ending).
+- **Held for Abraham:** one file.
+- **Also:** the design for stopping a stuck round was merged on 31 December, so piece 6 is now `waiting`, behind the pause and piece 5.
+- **Next session:** piece 2, the gas measurements.
+
 ## 30 December 2026: the living test (#154, #36)
 
 - **Piece 1, status `working`.** Branch `loop/154-living-test`, merged into `loop/testnet`. No contract changed. [Story and evidence](workings/154-living-test/story.md).

@@ -1,0 +1,137 @@
+# Every planted bug, and the first thing that caught it. Definitions: planted-bugs.py.txt
+# 64 random games of 150 moves plus the fixed tests, one bug at a time, in a scratch copy.
+# rerun: after the fixes of round 4, 5 or 6. round 5, round 6: caught then; the test has only grown since.
+C13	CAUGHT	rerun	[FAIL: R1: a closed challenge was ruled on again - but it was allowed]
+C14	CAUGHT	rerun	[FAIL: R1: a closed challenge was ruled on again - refused, but for another reason: 0xe450d38c00000000000000000000000000000000000000000000000000000000]
+A13	CAUGHT	rerun	[FAIL: R6: a score above 100 - refused, but for another reason: 0x713c887600000000000000000000000000000000000000000000000000000000]
+C1	CAUGHT	rerun	[FAIL: R6: the accepted result is not the most common one: 0xec388a3da501acac47fd6f80c325ec8b4dc1526cafd56fb425acfd56c673c620 != 0xadb97b3ac05a8554a3af92cd2dfa3020f86cee0
+C2	CAUGHT	rerun	[FAIL: R7: the pay is not the share earned: 32733139860974299286 != 20458212413108937054]
+C3	CAUGHT	rerun	[FAIL: R10: a result was sealed after others were opened - but it was allowed]
+C4	CAUGHT	rerun	[FAIL: R9: one person joined twice - but it was allowed]
+C5	CAUGHT	rerun	[FAIL: R1: a closed challenge was ruled on again - but it was allowed]
+C6	CAUGHT	rerun	[FAIL: R9: the draw does not come from the announced block: 0xf0bb1f14a0c0c6f4bd9e158dab2aa646259ac5f1cdbba0273b007f7a68d86f20 != 0x5ae5fbd7f60131297a52e751754dc969a3c43e
+C7	CAUGHT	rerun	[FAIL: R10: a stranger used power number 33 - refused, but for another reason: 0x2cfe693a00000000000000000000000000000000000000000000000000000000]
+C8	CAUGHT	rerun	[FAIL: R10: someone joined outside sign-up time - but it was allowed]
+C9	CAUGHT	rerun	[FAIL: R5: a fair challenge was refused - refused with 0xa4872ddd00000000000000000000000000000000000000000000000000000000]
+C10	CAUGHT	rerun	[FAIL: R4: penalties after a challenge are wrong: 20000000000000000000 != 30000000000000000000]
+C11	CAUGHT	rerun	[FAIL: R10: a stranger used power number 16 - refused, but for another reason: 0x106ff71f00000000000000000000000000000000000000000000000000000000]
+C12	CAUGHT	rerun	[FAIL: R9: a draw was fixed before its block existed - but it was allowed]
+A1	CAUGHT	rerun	[FAIL: R6: the list of accepted updates is wrong: 5 != 4]
+A2	CAUGHT	rerun	[FAIL: R10: a score was sealed after others were opened - but it was allowed]
+A3	CAUGHT	rerun	[FAIL: R9: one person joined twice - but it was allowed]
+A4	CAUGHT	rerun	[FAIL: R10: a stranger used power number 47 - but it was allowed]
+A5	CAUGHT	rerun	[FAIL: R5: an auditor got the wrong key: 0x0000000000000000000000000000000000000000000000000000000000000040000000000000000000000000000000000000000000000000000000000000000
+A6	CAUGHT	rerun	[FAIL: R5: an old promise about the data stands: 0xe778abcdb8326477b58956dbfddf69856a3dbcd796807461609159c365ff79df != 0xd86266351d0ca90f1b273ca8f6fe8c0eeaf22ef254ba70a1c
+A7	CAUGHT	rerun	[FAIL: R6: the score is not the middle one: 83 != 82]
+A8	CAUGHT	rerun	[FAIL: R4: punished for a score at the limit: 0 != 10000000000000000000] test_aScoreAtTheLimitIsNotPunished() (gas: 7337950)
+A9	CAUGHT	rerun	[FAIL: R10: the owner answered after the time was up - but it was allowed]
+A10	CAUGHT	rerun	[FAIL: R7: the pay is not the share earned: 19458373832753659608 != 14593780374565244706]
+A11	CAUGHT	rerun	[FAIL: R6: the list of accepted updates is wrong: 4 != 3]
+A12	CAUGHT	rerun	[FAIL: R11: another file was recorded for an update: 0x0000000000000000000000000000000000000000000000000000000000000000 != 0x038b2d46ada952b083741ab7515b52a7e1a6932d78262
+S1	CAUGHT	rerun	[FAIL: R2: a second request to leave wiped out the first - but it was allowed]
+S2	CAUGHT	rerun	[FAIL: R10: a stranger used power number 57 - but it was allowed]
+S3	CAUGHT	rerun	[FAIL: R4: misses from before the jail were counted again: 175000000000000000000 != 182000000000000000000] test_missesStartAgainAfterAJail() (gas: 952505)
+S4	CAUGHT	rerun	[FAIL: R4: penalties for aggregators are wrong: 0 != 5000000000000000000] test_mostRoundsReachTheEnd() (gas: 3162)
+S5	CAUGHT	rerun	[FAIL: R4: penalties for aggregators are wrong: 11000000000000000000 != 18000000000000000000] test_mostRoundsReachTheEnd() (gas: 3162)
+S6	CAUGHT	rerun	[FAIL: R4: penalties for aggregators are wrong: 30000000000000000000 != 27000000000000000000]
+S7	CAUGHT	rerun	[FAIL: R10: a stranger used power number 59 - but it was allowed]
+S8	CAUGHT	rerun	[FAIL: R2: banned stake was taken out - but it was allowed] test_aBanFreezesTheStake() (gas: 385503)
+S9	CAUGHT	rerun	[FAIL: R10: a stranger used power number 60 - but it was allowed]
+E1	CAUGHT	rerun	[FAIL: R12: a stopped model was given issuance - refused, but for another reason: 0x680a50ec00000000000000000000000000000000000000000000000000000000]
+E2	CAUGHT	rerun	[FAIL: R12: issuance went to a model nobody approved - refused, but for another reason: 0x5274afe700000000000000000000000000000000000000000000000000000000] test_registryF
+E3	CAUGHT	rerun	[FAIL: R12: wrong amount: 80000000000000000000 != 64000000000000000000] test_issuanceFallsOnScheduleAndStops() (gas: 28520190)
+D1	CAUGHT	rerun	[FAIL: R10: a stranger used power number 72 - but it was allowed]
+D2	CAUGHT	rerun	[FAIL: R1: the count of INZ made is wrong: 33000000000000000000000 != 33100000000000000000000]
+F1	CAUGHT	rerun	[FAIL: R1: the treasury's ETH is wrong: 31353800000000000 != 1650200000000000]
+F2	CAUGHT	rerun	[FAIL: R1: the validators' share of fees is wrong: 33002000000000000 != 31351900000000000]
+F3	CAUGHT	rerun	[FAIL: R1: the treasury's ETH is wrong: 0 != 1650150000000000]
+R1	CAUGHT	rerun	[FAIL: R1: the change was not given back: 0 != 1000000000000000000] setUp() (gas: 0)
+R2	CAUGHT	rerun	[FAIL: R10: a stranger used power number 100 - but it was allowed]
+R3	CAUGHT	rerun	[FAIL: next call did not revert as expected] setUp() (gas: 0)
+T1	CAUGHT	rerun	[FAIL: R10: a stranger used power number 85 - but it was allowed]
+X1	CAUGHT	rerun	[FAIL: R5: the final batch is missing, or there without people for it: false != true]
+X2	CAUGHT	rerun	[FAIL: TC_AuditSeedNotAnchored()] test_roundWithEveryonePresentEndsWithAModel() (gas: 3589958)
+X3	CAUGHT	rerun	[FAIL: R9: the updates to combine don't follow the draw: 3 != 6]
+X4	CAUGHT	rerun	[FAIL: assertion failed: 0 != 10000000000000000000] test_roundWithEveryonePresentEndsWithAModel() (gas: 7646496)
+X5	CAUGHT	rerun	[FAIL: Error != expected error: ZeroValue() != EmissionExhausted()] test_issuanceFallsOnScheduleAndStops() (gas: 28807216)
+X6	CAUGHT	rerun	[FAIL: R7: paid twice - but it was allowed]
+X7	CAUGHT	rerun	[FAIL: R8: places given back twice - but it was allowed]
+X8	CAUGHT	rerun	[FAIL: R9: one person took both jobs - but it was allowed]
+N1	CAUGHT	rerun	[FAIL: R9: a draw was made twice - but it was allowed]
+N2	CAUGHT	rerun	[FAIL: R9: a draw was made twice - but it was allowed]
+N3	CAUGHT	rerun	[FAIL: R9: a recount was ordered before the draw - but it was allowed]
+N4	CAUGHT	rerun	[FAIL: R9: someone without the stake got in - but it was allowed]
+N5	CAUGHT	rerun	[FAIL: R5: a fair challenge was refused - refused with 0xa4872ddd00000000000000000000000000000000000000000000000000000000]
+N6	CAUGHT	rerun	[FAIL: R9: the recount group doesn't follow the draw: 0xF144e8ddE082dB431B24BdB442Cf38Cf365E256C != 0xCdcd301C804a42172ddf3C31467337d5F6F39bc7]
+N7	CAUGHT	rerun	[FAIL: R4: penalties after a challenge are wrong: 50989661847243179229 != 43989661847243179229]
+N8	CAUGHT	rerun	[FAIL: R8: places given back twice - but it was allowed]
+N9	CAUGHT	rerun	[FAIL: R10: a phase was opened out of order - but it was allowed]
+N10	CAUGHT	rerun	[FAIL: R5: the new model's score went astray: 0 != 2]
+N11	CAUGHT	rerun	[FAIL: R9: an auditor scored another batch's update - but it was allowed]
+N12	CAUGHT	rerun	[FAIL: R1: a second challenge took the place of the first - but it was allowed]
+N13	CAUGHT	rerun	[FAIL: R10: the owner swapped the test data - but it was allowed]
+N14	CAUGHT	rerun	[FAIL: R10: the owner swapped the test data - but it was allowed]
+N15	CAUGHT	rerun	[FAIL: R10: scoring opened without test data - but it was allowed]
+N16	CAUGHT	rerun	[FAIL: R6: the list of accepted updates is wrong: 4 != 5]
+N17	CAUGHT	rerun	[FAIL: R3: an honest auditor was punished: 30000000000000000000 != 40000000000000000000]
+N18	CAUGHT	rerun	[FAIL: R1: one fault was charged twice - but it was allowed]
+N19	CAUGHT	rerun	[FAIL: R1: the treasury's INZ is wrong: 28897117841659853886 != 28897117841659853887]
+N20	CAUGHT	rerun	[FAIL: R9: the draw does not come from the announced block: 0xb3d84268ceef954a4ae4a59678b0aa7b4c7fc5378474b49200c6cd09451c9e61 != 0xa5ce0a1fadd838b9c691870600dcadb268fe81
+N21	CAUGHT	rerun	[FAIL: R2: working while leaving] test_leavingMeansNoWork() (gas: 363599)
+N22	CAUGHT	rerun	[FAIL: R10: a contract kept a power that was taken away - but it was allowed] setUp() (gas: 0)
+N23	CAUGHT	rerun	[FAIL: R4: new misses don't add up after a jail: 179000000000000000000 != 172000000000000000000] test_missesStartAgainAfterAJail() (gas: 1049789)
+N24	CAUGHT	rerun	[FAIL: R4: penalties for auditors are wrong: 0 != 23938598654378252358]
+N25	CAUGHT	rerun	[FAIL: R2: a penalty ended a jail] test_nothingEndsAJailEarly() (gas: 364959)
+N26	CAUGHT	rerun	[FAIL: R12: wrong amount: 64000000000000000000 != 80000000000000000000] test_issuanceFallsOnScheduleAndStops() (gas: 28238290)
+N27	CAUGHT	rerun	[FAIL: R12: the announced schedule is wrong: 80000000000000000000 != 100000000000000000000] test_theAnnouncedScheduleIsTheRealOne() (gas: 20282)
+N28	CAUGHT	rerun	[FAIL: R12: issued twice - but it was allowed]
+N29	NOT RUN	no contract calls the changed function, so nothing can show it (round 4)
+N30	CAUGHT	rerun	[FAIL: next call did not revert as expected] test_theTreasurysPartHasACeiling() (gas: 31070)
+N31	CAUGHT	rerun	[FAIL: next call did not revert as expected] test_theLimitOnNewInzIsForEveryoneTogether() (gas: 128002)
+N32	CAUGHT	rerun	[FAIL: R1: the shop's ETH is wrong: 16500000000000000 != 0]
+N33	CAUGHT	rerun	[FAIL: R1: a closed model paid too little] test_registryFeesAndPapers() (gas: 9996920)
+N34	CAUGHT	rerun	[FAIL: R10: the wrong model's papers changed: 0x0000000000000000000000000000000000000000000000000000000000000007 != 0x0000000000000000000000000000000000000000000000000000
+N35	CAUGHT	rerun	[FAIL: R1: the change was not given back: 499989000000000000 != 999988000000000000] test_registryFeesAndPapers() (gas: 10531507)
+N36	CAUGHT	rerun	[FAIL: next call did not revert as expected] test_registryFeesAndPapers() (gas: 10517518)
+N37	CAUGHT	rerun	[FAIL: R1: wrong INZ paid by the treasury: 0 != 200000000000000000000] test_treasuryPaysWhoItShould() (gas: 198485)
+N38	CAUGHT	rerun	[FAIL: R1: wrong ETH paid by the treasury: 3000000000000000000 != 1000000000000000000] test_treasuryPaysWhoItShould() (gas: 194340)
+Z1	CAUGHT	rerun	[FAIL: R8: places given back for a round to come - but it was allowed]
+Z2	CAUGHT	rerun	[FAIL: R10: a running model was set up again - but it was allowed]
+Z3	CAUGHT	rerun	[FAIL: R10: the new model was scored outside its phase - but it was allowed]
+Z4	CAUGHT	rerun	[FAIL: R1: a bond went missing: 890000000000000000000 != 990000000000000000000] test_twoWonChallengesGiveTwoBondsBack() (gas: 12775230)
+Z5	CAUGHT	round 5	[FAIL: R9: the recount group doesn't follow the draw: 0xd21549dF172016BD222497ED63A1f247c9993F79 != 0x54E7bED0318CedB4aFF87b0801E1F9E70e440cd3]
+Z6	CAUGHT	round 5	[FAIL: R10: someone without live stake combined - but it was allowed]
+Z7	CAUGHT	rerun	[FAIL: R10: something was done for another round - refused, but for another reason: 0x69f1a16500000000000000000000000000000000000000000000000000000000]
+Z8	CAUGHT	rerun	[FAIL: R10: something was done for another round - refused, but for another reason: 0x9fe9d46600000000000000000000000000000000000000000000000000000000]
+Z9	CAUGHT	rerun	[FAIL: R4: one batch, punished twice: 0 != 7000000000000000000] test_twoFaultsInOneBatchAreChargedOnce() (gas: 7147052)
+Z10	CAUGHT	round 5	[FAIL: R1: INZ appeared or vanished: 33302696137183028402606 != 33336985857262940979243]
+Z11	CAUGHT	rerun	[FAIL: R10: a stopped model started a round - but it was allowed] test_aStoppedModelIsStoppedUnderItsRealNumber() (gas: 10475566)
+Z12	CAUGHT	round 5	[FAIL: R4: penalties for aggregators are wrong: 12000000000000000000 != 5000000000000000000]
+Z13	CAUGHT	rerun	[FAIL: R2: a lifted ban ended a jail] test_aLiftedBanDoesNotEndAJail() (gas: 336327)
+Z14	CAUGHT	round 5	[FAIL: R4: penalties for aggregators are wrong: 17715978586618751884 != 24715978586618751884]
+Z15	CAUGHT	round 5	[FAIL: R1: INZ appeared or vanished: 33180000000000000000000 != 33200000000000000000000]
+Z16	CAUGHT	rerun	[FAIL: R1: issuance went past the limit - but it was allowed] test_theLimitOnNewInzIsForEveryoneTogether() (gas: 451918)
+Z17	CAUGHT	rerun	[FAIL: next call did not revert as expected] test_aClosedFaucetStaysClosed() (gas: 106551)
+Z18	CAUGHT	rerun	[FAIL: R10: a contract kept a power that was taken away - refused, but for another reason: 0x1f2a200500000000000000000000000000000000000000000000000000000000] test_aRemov
+Z19	CAUGHT	rerun	[FAIL: Error != expected error: TaskCoordinatorAlreadyRegistered() != AlreadyProcessed()] test_registryFeesAndPapers() (gas: 10403074)
+Z20	CAUGHT	rerun	[FAIL: R10: a stopped model got new papers - refused, but for another reason: 0x025dbdd400000000000000000000000000000000000000000000000000000000] test_registryFeesAndPape
+Y1	CAUGHT	rerun	[FAIL: R10: a model went on without being authorized - but it was allowed] test_settingUpNeedsAuthorization() (gas: 9864293)
+Y2	CAUGHT	round 6	[FAIL: R9: a staked validator was turned away - refused with 0x1931d5eb00000000000000000000000000000000000000000000000000000000]
+Y3	CAUGHT	round 6	[FAIL: R9: wrong number of T1 batches: 1 != 2]
+Y4	CAUGHT	rerun	[FAIL: R10: an empty seal was accepted - but it was allowed] test_anEmptySealIsRefused() (gas: 6310382)
+Y5	CAUGHT	round 6	[FAIL: R5: known problem #222 has changed, update the rules - but it was allowed]
+Y6	CAUGHT	round 6	[FAIL: R4: penalties for aggregators are wrong: 37000000000000000000 != 30000000000000000000]
+Y7	CAUGHT	round 6	[FAIL: R10: a challenge that should have been refused - refused, but for another reason: 0xa4872ddd00000000000000000000000000000000000000000000000000000000]
+Y8	CAUGHT	round 6	[FAIL: R1: money taken for a round that can't use it - but it was allowed]
+Y9	CAUGHT	round 6	[FAIL: R7: paid for nothing - but it was allowed]
+Y10	CAUGHT	round 6	[FAIL: R11: two updates from one address - but it was allowed]
+Y11	CAUGHT	rerun	[FAIL: R9: a batch without auditors - but it was allowed] test_noBatchWhenOneOfThreeAuditorsLeft() (gas: 1704846)
+Y12	CAUGHT	round 6	[FAIL: R10: scored twice - but it was allowed]
+Y13	CAUGHT	round 6	[FAIL: R4: penalties for auditors are wrong: 20000000000000000000 != 17000000000000000000]
+Y14	CAUGHT	rerun	[FAIL: R10: closed too early - but it was allowed]
+Y15	CAUGHT	round 6	[FAIL: R4: the third miss costs the minimum stake: 195000000000000000000 != 188000000000000000000] test_missesStartAgainAfterAJail() (gas: 746207)
+Y16	CAUGHT	round 6	[FAIL: R2: stake left too early - but it was allowed]
+Y17	CAUGHT	round 6	[FAIL: R2: out of jail early - but it was allowed]
+Y18	CAUGHT	rerun	[FAIL: R10: a model was approved for someone who no longer owns it - but it was allowed] test_aModelThatChangedHandsIsNotApproved() (gas: 10172748)
+Y19	CAUGHT	rerun	[FAIL: R10: a stopped model got new papers - but it was allowed] test_registryFeesAndPapers() (gas: 10763636)
+Y20	CAUGHT	round 6	[FAIL: next call did not revert as expected] test_theLimitOnNewInzIsForEveryoneTogether() (gas: 125094)

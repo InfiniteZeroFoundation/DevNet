@@ -65,13 +65,97 @@ M+=[
 ('X7',TC,'releaseGIRegistrationSlots','if (registrationSlotsReleased[_GI]) revert TC_SlotsAlreadyReleased();',''),
 ('X8',TA,'registerDINAuditor','if (dintaskcoordinatorContract.isDINAggregator(_GI, msg.sender)) revert TA_DualRoleNotAllowed();',''),
 ]
+M+=[
+('N1',TC,'lockAuditSeed','if (auditSeed[_GI] != bytes32(0)) revert TC_AuditSeedAlreadyLocked();',''),
+('N2',TC,'lockDisputeSeed','if (d.seed != bytes32(0)) revert TC_DisputeSeedAlreadyLocked();',''),
+('N3',TC,'resolveDispute','if (d.seed == bytes32(0)) revert TC_DisputeSeedNotLocked();',''),
+('N4',TC,'registerDINaggregator','dinvalidatorStakeContract.activeRegistrationCount(msg.sender) >= maxAllowed','dinvalidatorStakeContract.activeRegistrationCount(msg.sender) > maxAllowed'),
+('N5',TC,'finalizeT1Aggregation','tier1FinalizedAt[_GI][batchId] = uint64(block.timestamp);','tier1FinalizedAt[_GI][0] = uint64(block.timestamp);'),
+('N6',TC,'_assignFreshSubgroup','!_isInArray(pool[i], excluded) && dinvalidatorStakeContract.isValidatorActive(pool[i])','!_isInArray(pool[i], excluded)'),
+('N7',TC,'settleRecomputation','uint256 slashAmount = dinvalidatorStakeContract.minStake();','uint256 slashAmount = (dinvalidatorStakeContract.minStake() * s2SlashFractionBps) / 10_000;'),
+('N8',TC,'releaseGIRegistrationSlots','registrationSlotsReleased[_GI] = true;','registrationSlotsReleased[GI] = true;'),
+('N9',TC,'startT2Aggregation','if (GIstate != GIstates.T1AggregationDone) revert TC_NotReadyForT2Aggregation();',''),
+('N10',TC,'setTier2Score','tier2Score[_GI] = _score;','tier2Score[_GI + 1] = _score;'),
+('N11',TA,'modifier onlyAssignedAuditor','if (!isBatchModelIndex[gi][batchId][modelIndex]) revert TA_InvalidModelIndex();',''),
+('N12',TA,'openTestDataDispute','if (d.active) revert TA_DisputeAlreadyActive();',''),
+('N13',TA,'assignAuditTestDataset','if ( dintaskcoordinatorContract.GIstate() != GIstates.AuditorsBatchesCreated ) revert TA_CannotAssignTestData();',''),
+('N14',TA,'reassignAuditTestDataset','if (!testDataDisputes[gi][batchId].pendingReassignment) revert TA_NoActiveDispute();',''),
+('N15',TA,'setTestDataAssignedFlag','if (testDataCommitments[_GI][b] == bytes32(0))','if (testDataCommitments[_GI][0] == bytes32(0))'),
+('N16',TA,'finalizeEvaluation','median >= params.passScore','median > params.passScore'),
+('N17',TA,'slashAuditors','s3SlashingEnabled && submissions[modelIndex].evaluated','s3SlashingEnabled'),
+('N18',TA,'openTestDataDispute','if (d.pendingReassignment) revert TA_BatchPendingReassignment();',''),
+('N19',TA,'settleRewards','uint256 treasuryShare = pool - clientPool - auditorPool - aggregatorPool;','uint256 treasuryShare = (pool * split.treasuryBps) / BPS_DENOMINATOR;'),
+('N20',TC,'openDispute','seedBlock: uint64(block.number) + disputeSeedDelay','seedBlock: uint64(block.number)'),
+('N21',VS,'stake','_syncValidatorStatus(validator);','if (validator.activeStake >= MIN_STAKE) validator.status = ValidatorStatus.Active;'),
+('N22',VS,'removeSlasherContract','slasherContracts[slasherContract] = false;',''),
+('N23',VS,'_trimAndRecordPartialSlash','_partialSlashEpoch[validator][msg.sender] = epoch;',''),
+('N24',VS,'_applySlash','v.pendingWithdrawals -= (actualAmount - activeStake);','v.pendingWithdrawals = 0;'),
+('N25',VS,'_syncValidatorStatus','validator.jailedUntil > block.timestamp','validator.activeStake < MIN_STAKE'),
+('N26',EM,'_advanceEpoch','state.gisInCurrentEpoch = 0;',''),
+('N27',EM,'emissionAtEpoch','i < epoch','i <= epoch'),
+('N28',EM,'fundGI','giEmissionFunded[taskAuditor][gi] = true;','giEmissionFunded[msg.sender][gi] = true;'),
+('N29',FR,'routeFeeDIN','dinToken.safeTransfer(treasury, treasuryAmt)','dinToken.safeTransfer(treasury, validatorPoolAmt)'),
+('N30',FR,'setEthSplit','if (s.treasuryBps > treasuryBpsCeiling) revert TreasuryCutExceedsCeiling();',''),
+('N31',DC,'depositAndMint','totalMinted + mintAmount > mintCap','mintAmount > mintCap'),
+('N32',DC,'sweepFeesToRouter','uint256 balance = address(this).balance;','uint256 balance = address(this).balance / 2;'),
+('N33',MR,'requestModelRegistration','isOpenSource ? openSourceFee : proprietaryFee','isOpenSource ? openSourceFee : openSourceUpdateFee'),
+('N34',MR,'approveManifestUpdate','models[req.modelId].manifestCID = req.newManifestCID;','models[requestId].manifestCID = req.newManifestCID;'),
+('N35',MR,'requestManifestUpdate','uint256 overpayment = msg.value - requiredFee;','uint256 overpayment = 0;'),
+('N36',MR,'approveModel','if (_modelIdByTaskCoordinator[req.taskCoordinator] != 0) revert TaskCoordinatorAlreadyRegistered(); if (_modelIdByTaskAuditor[req.taskAuditor] != 0) revert TaskAuditorAlreadyRegistered();',''),
+('N37',TR,'withdrawERC20','safeTransfer(to, amount)','safeTransfer(msg.sender, amount)'),
+('N38',TR,'withdrawETH','to.call{value: amount}','to.call{value: address(this).balance}'),
+]
+M+=[
+('Z1',TC,'releaseGIRegistrationSlots','bool giEnded = (_GI < GI) ||','bool giEnded = (_GI != GI) ||'),
+('Z2',TC,'setGenesisModelIpfsHash','if (GIstate != GIstates.AwaitingGenesisModel) revert TC_GenesisModelHashCannotBeSet();',''),
+('Z3',TC,'setTier2Score','if ( GIstate != GIstates.T2AggregationDone && GIstate != GIstates.GenesisModelCreated ) revert TC_NotReadyToSetTier2Score();',''),
+('Z4',TC,'settleRecomputation','disputeBondClaimable[d.challenger] += d.bond;','disputeBondClaimable[d.challenger] = d.bond;'),
+('Z5',TC,'_assignFreshSubgroup','dinAggregators[_GI]','dinAggregators[GI]'),
+('Z6',TC,'commitT2Aggregation','if (!dinvalidatorStakeContract.isValidatorActive(msg.sender)) { revert TC_AggregatorNotActive(); }',''),
+('Z7',TA,'revealAuditScore','onlyAssignedAuditor(gi, batchId, modelIndex) onlyCurrentGI(gi)','onlyAssignedAuditor(gi, batchId, modelIndex)'),
+('Z8',TA,'registerDINAuditor','public onlyCurrentGI(_GI) {','public {'),
+('Z9',TA,'slashAuditors','} else if (exceededDeviation) {','} if (exceededDeviation) {'),
+('Z10',TA,'_upholdTestDataDispute','giRewardSnapshot[gi].settled ? 0 : (giRewardPool[gi] * disputePenaltyBps) / 10000','(giRewardPool[gi] * disputePenaltyBps) / 10000'),
+('Z11',TA,'validateGIStart','modelRegistry.modelDisabled(registeredId)','modelRegistry.modelDisabled(modelId)'),
+('Z12',VS,'slashPartial','globalCount >= s5GlobalThreshold','globalCount > s5GlobalThreshold'),
+('Z13',VS,'unblacklistValidator','info.status = ValidatorStatus.Jailed;','info.status = ValidatorStatus.None;'),
+('Z14',VS,'_trimAndRecordGlobalPartialSlash','if (removeCount > 0)','if (removeCount > 1)'),
+('Z15',EM,'fundGI','emissionState[taskAuditor]','emissionState[msg.sender]'),
+('Z16',DC,'mintEmission','if (mintCap > 0 && totalMinted + amount > mintCap) revert MintCapExceeded();',''),
+('Z17',DC,'depositAndMint','if (faucetRetired) revert FaucetRetired();',''),
+('Z18',FR,'removeFeeSource','feeSources[source] = false;',''),
+('Z19',MR,'approveModel','if (req.processed) revert AlreadyProcessed();',''),
+('Z20',MR,'requestManifestUpdate','notDisabled(modelId)',''),
+]
+M+=[
+('Y1',TC,'setDINTaskAuditorAsSlasher','if ( !dinvalidatorStakeContract.isSlasherContract( address(dinTaskAuditorContract) ) ) revert TC_AuditorIsNotSlasher();',''),
+('Y2',TC,'registerDINaggregator','stake < floorMin','stake <= floorMin'),
+('Y3',TC,'autoCreateTier1AndTier2','mLen % T1_MODELS_PER_BATCH >= MIN_T1_MODELS_PER_BATCH','mLen % T1_MODELS_PER_BATCH > MIN_T1_MODELS_PER_BATCH'),
+('Y4',TC,'commitT1Aggregation','if (commitHash == bytes32(0)) revert TC_T1EmptyCommitHash();',''),
+('Y5',TC,'finalizeT1Aggregation','submissionCount < T1_AGGREGATORS_PER_BATCH / 2 + 1','submissionCount < T1_AGGREGATORS_PER_BATCH / 2'),
+('Y6',TC,'slashAggregators','minStakeAmt, s2Amount, true','s2Amount, s2Amount, true'),
+('Y7',TC,'openDispute','if (!dinvalidatorStakeContract.isValidatorActive(msg.sender)) { revert TC_AggregatorNotActive(); }',''),
+('Y8',TA,'depositRewards','if (giRewardSnapshot[gi].settled) revert TA_RewardsAlreadySettled();',''),
+('Y9',TA,'claimReward','if (sub.approved) {','{'),
+('Y10',TA,'submitLocalModel','if (clientHasSubmitted[_GI][msg.sender]) revert TA_AlreadySubmitted();',''),
+('Y11',TA,'createAuditorsBatches','if (activeCount < params.auditorsPerBatch) revert TA_NotEnoughAuditors();',''),
+('Y12',TA,'revealAuditScore','if (hasAuditedLM[gi][batchId][msg.sender][modelIndex]) revert TA_AlreadyVoted();',''),
+('Y13',TA,'slashAuditors','!hasAuditedLM[_GI]','!hasCommittedLM[_GI]'),
+('Y14',TA,'closeExpiredDispute','block.number <= d.expiresAtBlock','block.number < d.expiresAtBlock'),
+('Y15',VS,'slashPartial','countInWindow >= s5RecidivismThreshold','countInWindow > s5RecidivismThreshold'),
+('Y16',VS,'claimUnstaked','if (block.timestamp < validator.withdrawAvailableAt) { revert WithdrawalNotReady(); }',''),
+('Y17',VS,'reactivate','if (block.timestamp < v.jailedUntil) revert JailPeriodNotExpired();',''),
+('Y18',MR,'approveModel','if (IOwnable(req.taskCoordinator).owner() != req.requester) revert CoordinatorOwnershipChanged();',''),
+('Y19',MR,'approveManifestUpdate','if (modelDisabled[req.modelId]) revert ModelIsDisabled(req.modelId);',''),
+('Y20',DC,'depositAndMint','totalMinted += mintAmount;',''),
+]
 def restore():
     for f in [x for x in os.listdir(P) if os.path.isfile(f'{P}/{x}')]:
         if open(f'{P}/{f}','rb').read()!=open(f'{F}/src/{f}','rb').read(): shutil.copyfile(f'{P}/{f}',f'{F}/src/{f}')
 def rx(s): return r'\s*'.join(re.escape(t) for t in re.findall(r'\w+|[^\w\s]',s))
 def mutate(m):
     _,c,fn,old,new=m; s=open(f'{P}/{c}.sol').read()
-    ms=list(re.finditer(r'\n    function '+re.escape(fn)+r'\s*\(',s)); assert ms,m[0]
+    ms=list(re.finditer(r'\n    '+('' if fn.startswith('modifier ') else 'function ')+re.escape(fn)+r'\s*\(',s)); assert ms,m[0]
     a=ms[-1].start(); b=s.index('\n    }\n',a)+7
     body=s[a:b]; hits=list(re.finditer(rx(old),body)); assert len(hits)==1,(m[0],'hits',len(hits))
     h=hits[0]; return s[:a]+body[:h.start()]+new+body[h.end():]+s[b:]
@@ -87,7 +171,7 @@ def run(tag,src=None,c=None):
     finally: restore()
     open(f'{B}/work/{tag}.log','w').write(o)
     fails=list(dict.fromkeys(l.strip()[:260] for l in o.splitlines() if '[FAIL' in l))
-    st='SURVIVED' if (re.search(r'4 tests passed, 0 failed',o)) else 'CAUGHT' if fails else 'BUILD/OTHER'
+    st='SURVIVED' if (re.search(r'\b21 tests passed, 0 failed',o)) else 'CAUGHT' if fails else 'BUILD/OTHER'
     line=f'{tag}\t{st}\t{int(time.time()-t)}s\t{" || ".join(fails)}'
     print(line,flush=True); open(f'{B}/work/results.txt','a').write(line+'\n')
 if __name__=='__main__':
