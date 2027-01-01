@@ -12,7 +12,7 @@ authors = [
   { name = "Umer Majeed", email = "umermjd11@gmail.com"},
   { name = "Abraham Nash", email = "hello@infinitezero.network"}
 ]
-license = { text = "MIT" }
+license = { text = "Apache-2.0" }
 keywords = ["blockchain", "federated-learning", "privacy", "cli", "fastapi", "DIN"]
 
 dependencies = [
