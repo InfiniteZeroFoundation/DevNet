@@ -122,7 +122,7 @@ This includes:
 
 # 🎭 Participation Model
 
-Participants may operate as one or more of the following roles simultaneously:
+You can take on one or more of these roles ([what each word means](glossary.md)):
 
 1. Aggregators
     - Aggregate Tier 1 and Tier 2 batches of models
@@ -132,7 +132,7 @@ Participants may operate as one or more of the following roles simultaneously:
     - Train local models on local datasets
     - Submit local model updates to the network
 
-> 💡 A single participant may act as Client, Auditor, and Aggregator simultaneously using multiple accounts.
+> 💡 One person can act as Client, Auditor and Aggregator at once by using several accounts. One address can't be both an auditor and an aggregator in the same round.
 
 ---
 
@@ -148,7 +148,7 @@ Instead, it uses a role-based validation model coordinated through Ethereum smar
 * Aggregators aggregate assigned T1 and subsequently T2 aggregation batches.
 * Ethereum finalizes accepted protocol state transitions
 
-> 💡 Aggregators and Auditors collectively function as validators.
+> 💡 Auditors and aggregators together are called **validators**.
 
 ---
 

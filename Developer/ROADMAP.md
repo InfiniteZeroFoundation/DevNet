@@ -80,7 +80,7 @@ By the end of P3, DIN has a functional cryptoeconomic layer with enforceable inc
 
 ### Goal
 
-Build `dind`, the DIN daemon, as an always-on agentic execution layer that automates network participation across clients, validators, evaluators, and model owners. This phase turns DIN into a more self-operating decentralised AI network with context-aware task selection and resource-aware orchestration.
+Build `dind`, the DIN daemon, as an always-on agentic execution layer that automates network participation across clients, validators (auditors and aggregators), and model owners. This phase turns DIN into a more self-operating decentralised AI network with context-aware task selection and resource-aware orchestration.
 
 ### Phase Goals
 
@@ -171,7 +171,7 @@ By the end of P4, DIN has an operational daemon capable of autonomous task disco
 | P4-3.2 | Daemon | Task Recommendation Engine | Design matching algorithm: local data + compute capacity + expected rewards · Implement ranking system · Generate task summaries: "recommended", "active", "potential" views | Intelligent task selection for autonomous participation. | P4-3.1 | Med | Medium-term | | 1 week | | Sep 28–Oct 2, 2026 | | Santiago | | 📋 Planned | P4 Week 5. |
 | P4-4.1 | Daemon | Client Automation | Automate: model fetching, local training, IPFS upload, CID submission · Retry and failure recovery · Integrate with existing `dincli` training pipeline via shared SDK | Automates the full client participation lifecycle. | P4-3.2, P4-1.2 | Med | Short-term (P4) | | 1 week | | Oct 5–9, 2026 | | Santiago | | 📋 Planned | P4 Week 6. |
 | P4-4.2 | Daemon | Aggregator Automation | Automate: update fetching, aggregation, batch processing · Generate result hashes and attestations · Integrate with BlockFLow scoring outputs | Automates aggregator role. | P4-4.1 | Med | Short-term (P4) | | 1 week | | Oct 12–16, 2026 | | Santiago | | 📋 Planned | P4 Week 7. |
-| P4-4.3 | Daemon | Auditor Automation | Implement evaluation pipeline · Compute performance metrics using BlockFLow scoring · Submit scores with consistency checks | Automates auditor/evaluator role. | P4-4.1 | Med | Short-term (P4) | | 1 week | | Oct 12–16, 2026 | | Santiago | | 📋 Planned | P4 Week 7. |
+| P4-4.3 | Daemon | Auditor Automation | Implement evaluation pipeline · Compute performance metrics using BlockFLow scoring · Submit scores with consistency checks | Automates the auditor role. | P4-4.1 | Med | Short-term (P4) | | 1 week | | Oct 12–16, 2026 | | Santiago | | 📋 Planned | P4 Week 7. |
 | P4-5.1 | Daemon | Model Deployment Helper | Model packaging tools · IPFS upload automation · Contract interaction workflows for model registration · Genesis setup flow | Reduces manual steps for model owners launching new models. | P4-1.2 | Med | Short-term (P4) | | 1 week | | Oct 19–23, 2026 | | Santiago | | 📋 Planned | P4 Week 8. |
 | P4-5.2 | Daemon | Training Monitoring Dashboard (CLI) | Track participants and rounds · Aggregate metrics · CLI dashboard display · Alerts for anomalies (participant drop, score divergence) | Visibility for model owners into active training rounds without manual on-chain queries. | P4-5.1 | Low | Short-term (P4) | | 1 week | | Oct 26–30, 2026 | | Santiago | | 📋 Planned | P4 Week 9. |
 | P4-6.1 | Daemon | Task Summaries | Generate task summaries per completed round · Implement ranking output · Display in CLI and daemon | Operator visibility into per-round outcomes. | P4-4.3 | Low | Long-term (P4) | | 1 week | | Nov 2–6, 2026 | | Santiago | | 📋 Planned | P4 Week 10. |
