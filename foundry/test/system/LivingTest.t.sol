@@ -48,7 +48,7 @@ contract LivingTest is Test {
     function test_mostRoundsReachTheEnd() public {
         vm.pauseGasMetering();
         uint256 games = vm.envOr("LIVING_GAMES", uint256(60));
-        string[40] memory what = [
+        string[45] memory what = [
             "rounds started",
             "rounds finished",
             "rounds finished with a model",
@@ -88,9 +88,15 @@ contract LivingTest is Test {
             "updates never scored: no batch for them (#466)",
             "accepted updates left out: no batch for them (#432)",
             "honest but absent: asked to leave, or part of the stake",
-            "no penalty for the owner: the round was settled first"
+            "no penalty for the owner: the round was settled first",
+            "swapping test data refused",
+            "added stake while in jail",
+            "added stake while leaving",
+            "scoring another batch's update refused",
+            "seat theft refused while answers are opened"
         ];
-        uint256[40] memory total;
+        uint256[20] memory outOfOrder;
+        uint256[45] memory total;
         uint256 gamesWithAFullRound;
         uint256[3] memory rare;
         for (uint256 g = 0; g < games; g++) {
@@ -101,14 +107,19 @@ contract LivingTest is Test {
             }
             handler.windDown();
             handler.checkRules();
-            uint256[40] memory got;
+            uint256[45] memory got;
             for (uint256 w = 0; w < what.length; w++) got[w] = handler.seen(what[w]);
             uint256[3] memory few = [
                 handler.seen("stuck: too few aggregators (#222)"),
                 handler.seen("challenge left open, bond locked (#181)"),
                 handler.seen("known unfair penalty: two cheats agreed against one honest (#194)")
             ];
+            uint256[20] memory refused;
+            for (uint256 p = 0; p < 20; p++) {
+                refused[p] = handler.seen(string.concat("step out of order refused: ", vm.toString(p)));
+            }
             vm.revertToState(before);
+            for (uint256 p = 0; p < 20; p++) outOfOrder[p] += refused[p];
             for (uint256 w = 0; w < 3; w++) rare[w] += few[w];
             for (uint256 w = 0; w < what.length; w++) total[w] += got[w];
             if (got[2] > 0) gamesWithAFullRound++;
@@ -122,6 +133,9 @@ contract LivingTest is Test {
         for (uint256 w = 0; w < what.length; w++) {
             console.log(string.concat("  ", what[w]), total[w]);
             assertGt(total[w], 0, string.concat("never happened: ", what[w]));
+        }
+        for (uint256 p = 0; p < 20; p++) {
+            assertGt(outOfOrder[p], 0, string.concat("never tried out of order: step ", vm.toString(p)));
         }
         assertGe(gamesWithAFullRound * 100, games * 90, "too few games see a full round");
         assertGt(total[1] * 2, total[0], "most rounds never finish");

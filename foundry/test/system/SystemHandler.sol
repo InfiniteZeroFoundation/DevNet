@@ -130,6 +130,8 @@ contract SystemHandler is SystemRound {
                 _mustFail(
                     v, address(stake), back, DinValidatorStake.JailPeriodNotExpired.selector, "R2: out of jail early"
                 );
+                // More stake doesn't open the door.
+                if (_roll(seed, "more") % 3 != 0) _addStake(v, MIN_STAKE, "added stake while in jail");
                 return;
             }
             if (staked[v] - leaving[v] >= MIN_STAKE) {
@@ -140,6 +142,8 @@ contract SystemHandler is SystemRound {
             }
         }
         if (leaving[v] > 0) {
+            // Someone on the way out who adds stake is still on the way out.
+            if (_roll(seed, "more") % 6 == 0) _addStake(v, MIN_STAKE, "added stake while leaving");
             if (staked[v] > leaving[v]) {
                 _mustFail(
                     v,
@@ -161,12 +165,7 @@ contract SystemHandler is SystemRound {
         }
         uint256 r = _roll(seed, "kind") % 20;
         if (staked[v] < 2 * MIN_STAKE || r < 3) {
-            uint256 amount = MIN_STAKE + _roll(seed, "extra") % (3 * MIN_STAKE);
-            if (token.balanceOf(v) < amount) {
-                minted += _buy(v, 0.001 ether);
-                ethIn += 0.001 ether;
-            }
-            _stake(v, amount);
+            _addStake(v, MIN_STAKE + _roll(seed, "extra") % (3 * MIN_STAKE), "staked");
         } else if (r == 3) {
             // Leaving is each person's choice, even in the middle of a round.
             uint256 amount = seed % 2 == 0 ? staked[v] : 1 + _roll(seed, "part") % staked[v];
@@ -176,6 +175,16 @@ contract SystemHandler is SystemRound {
             _clearJail(v);
             _note("asked to leave");
         }
+    }
+
+    function _addStake(address v, uint256 amount, string memory what) internal {
+        if (token.balanceOf(v) < amount) {
+            minted += _buy(v, 0.001 ether);
+            ethIn += 0.001 ether;
+        }
+        _stake(v, amount);
+        assertEq(stake.isValidatorActive(v), _canWork(v), "R2: someone may work who shouldn't, or the reverse");
+        _note(what);
     }
 
     function _withdraw(address v) internal {
@@ -367,6 +376,13 @@ contract SystemHandler is SystemRound {
                     TC_DisputeSeedBlockNotMined.selector,
                     "R9: a draw was fixed before its block existed"
                 );
+                _mustFail(
+                    x.owner,
+                    address(x.tc),
+                    abi.encodeCall(x.tc.resolveDispute, (d.gi, _tier(d.group), batch, true)),
+                    TC_DisputeSeedNotLocked.selector,
+                    "R9: a recount was ordered before the draw"
+                );
                 vm.roll(d.seedBlock + 1);
             }
             bool late = vm.getBlockNumber() > d.seedBlock + 256;
@@ -382,6 +398,13 @@ contract SystemHandler is SystemRound {
                     "R9: the draw does not come from the announced block"
                 );
                 d.seeded = true;
+                _mustFail(
+                    outsider,
+                    address(x.tc),
+                    fix,
+                    TC_DisputeSeedAlreadyLocked.selector,
+                    "R9: a draw was made twice"
+                );
             }
             return;
         }
@@ -408,8 +431,14 @@ contract SystemHandler is SystemRound {
             }
             d.stage = 2;
             d.deadline = vm.getBlockTimestamp() + 2 days;
+            (,,,,,,,, bytes32 draw) = x.tc.disputes(d.gi, _tier(d.group), batch);
+            address[] memory order = _shuffled(r.aggregators, draw);
+            uint256 at;
             for (uint256 j = 0; j < 3; j++) {
                 address f = x.tc.reEvaluationAssignees(d.gi, _tier(d.group), batch, j);
+                // The first three in the draw's order who can work and weren't in the batch.
+                while (!_canWork(order[at]) || _in(order[at], r.seats[d.group])) at++;
+                assertEq(f, order[at++], "R9: the recount group doesn't follow the draw");
                 assertTrue(_in(f, r.aggregators) && _canWork(f), "R9: a stranger was drawn for the recount");
                 assertFalse(_in(f, r.seats[d.group]), "R9: the accused were drawn for their own recount");
                 assertFalse(_in(f, d.fresh), "R9: one person drawn twice for a recount");
@@ -498,8 +527,27 @@ contract SystemHandler is SystemRound {
         if (r.auditBatches == 0) return;
         uint256 b = _pick(seed, "batch", r.auditBatches);
         DataDispute storage d = dataDisputes[_groupKey(m, gi, b)];
-        if (d.active) return _dataDisputeMoves(m, gi, b, seed);
+        address a = r.auditSeats[b][_pick(seed, "who", 3)];
+        bytes memory data = abi.encodeCall(x.ta.openTestDataDispute, (gi, b));
+        if (d.active) {
+            _mustFail(
+                a,
+                address(x.ta),
+                data,
+                r.ended ? TA_RewardsAlreadySettled.selector : TA_DisputeAlreadyActive.selector,
+                "R1: a second challenge took the place of the first"
+            );
+            _dataStays(m, gi, b, d.version);
+            return _dataDisputeMoves(m, gi, b, seed);
+        }
         if (d.awaitingNewData) {
+            _mustFail(
+                a,
+                address(x.ta),
+                data,
+                r.ended ? TA_RewardsAlreadySettled.selector : TA_BatchPendingReassignment.selector,
+                "R1: one fault was charged twice"
+            );
             _must(
                 x.owner,
                 address(x.ta),
@@ -511,11 +559,10 @@ contract SystemHandler is SystemRound {
             );
             _checkTestData(m, gi, b, d.version);
             d.awaitingNewData = false;
+            _dataStays(m, gi, b, d.version);
             _note("test data replaced");
             return;
         }
-        address a = r.auditSeats[b][_pick(seed, "who", 3)];
-        bytes memory data = abi.encodeCall(x.ta.openTestDataDispute, (gi, b));
         _mustFail(outsider, address(x.ta), data, TA_NotAssignedAuditor.selector, "R10: a stranger challenged");
         if (r.ended) {
             _mustFail(a, address(x.ta), data, TA_RewardsAlreadySettled.selector, "R10: a challenge after the end");
@@ -530,6 +577,30 @@ contract SystemHandler is SystemRound {
         d.expires = vm.getBlockNumber() + 7200;
         d.active = true;
         _note("test data challenged");
+    }
+
+    /// @dev Once scoring is being prepared, the owner can replace test data only
+    ///      after losing a challenge, and then once.
+    function _dataStays(uint256 m, uint256 gi, uint256 b, uint256 version) internal {
+        Model storage x = models[m];
+        string memory why = "R10: the owner swapped the test data";
+        bytes32 other = _commitment(m, gi, b, version + 100);
+        _mustFail(
+            x.owner,
+            address(x.ta),
+            abi.encodeCall(x.ta.assignAuditTestDataset, (gi, b, hex"c1d2", _wrappedKeys(), other)),
+            TA_CannotAssignTestData.selector,
+            why
+        );
+        _mustFail(
+            x.owner,
+            address(x.ta),
+            abi.encodeCall(x.ta.reassignAuditTestDataset, (gi, b, hex"c1d2", _wrappedKeys(), other)),
+            TA_NoActiveDispute.selector,
+            why
+        );
+        _checkTestData(m, gi, b, version);
+        _note("swapping test data refused");
     }
 
     function _dataDisputeMoves(uint256 m, uint256 gi, uint256 b, uint256 seed) internal {
@@ -679,6 +750,7 @@ contract SystemHandler is SystemRound {
             }
         } else if (what == 6) {
             if (gi > 0) _release(m, gi);
+            if (gi > 0) _drawStaysFixed(m, gi);
         } else if (what < 9) {
             _phaseOutOfOrder(m, gi, seed);
         } else {
@@ -686,42 +758,56 @@ contract SystemHandler is SystemRound {
         }
     }
 
-    /// @dev Even the owner can't skip ahead or go back.
+    /// @dev A step of the owner's, the only state it may be taken in, and the
+    ///      refusal it must get in any other.
+    struct Phase {
+        bytes4 step;
+        GIstates allowed;
+        bytes4 no;
+    }
+
+    /// @dev Even the owner can't skip ahead or go back. startGI and endGI are
+    ///      tried separately, in _tryForbidden.
     function _phaseOutOfOrder(uint256 m, uint256 gi, uint256 seed) internal {
-        Model storage x = models[m];
         if (gi == 0) return;
-        GIstates[7] memory allowed = [
-            GIstates.AuditSeedLocked,
-            GIstates.LMSevaluationRevealStarted,
-            GIstates.AggSeedLocked,
-            GIstates.T1AggregationRevealStarted,
-            GIstates.T2AggregationRevealStarted,
-            GIstates.T2AggregationDone,
-            GIstates.AuditorsSlashed
+        for (uint256 i = 0; i < 4; i++) _tryPhase(m, gi, _pick(seed, vm.toString(i), 20));
+    }
+
+    function _tryPhase(uint256 m, uint256 gi, uint256 i) internal {
+        Model storage x = models[m];
+        Phase[20] memory all = [
+            Phase(x.tc.startDINaggregatorsRegistration.selector, GIstates.GIstarted, TC_AggregatorsRegistrationCannotBeStarted.selector),
+            Phase(x.tc.closeDINaggregatorsRegistration.selector, GIstates.DINaggregatorsRegistrationStarted, TC_AggregatorsRegistrationCannotBeFinished.selector),
+            Phase(x.tc.startDINauditorsRegistration.selector, GIstates.DINaggregatorsRegistrationClosed, TC_AuditorsRegistrationCannotBeStarted.selector),
+            Phase(x.tc.closeDINauditorsRegistration.selector, GIstates.DINauditorsRegistrationStarted, TC_AuditorsRegistrationCannotBeFinished.selector),
+            Phase(x.tc.startLMsubmissions.selector, GIstates.DINauditorsRegistrationClosed, TC_LMSubmissionsCannotBeStarted.selector),
+            Phase(x.tc.closeLMsubmissions.selector, GIstates.LMSstarted, TC_LMSubmissionsNotStarted.selector),
+            Phase(x.tc.createAuditorsBatches.selector, GIstates.AuditSeedLocked, TC_AuditSeedNotLocked.selector),
+            Phase(x.tc.setTestDataAssignedFlag.selector, GIstates.AuditorsBatchesCreated, TC_CannotSetTestDataAssignedFlag.selector),
+            Phase(x.tc.startLMsubmissionsEvaluation.selector, GIstates.AuditTestDataAssigned, TC_LMEvalCannotBeStarted.selector),
+            Phase(x.tc.startLMsubmissionsEvaluationReveal.selector, GIstates.LMSevaluationStarted, TC_RevealCannotBeStarted.selector),
+            Phase(x.tc.closeLMsubmissionsEvaluation.selector, GIstates.LMSevaluationRevealStarted, TC_LMEvalCannotBeFinished.selector),
+            Phase(x.tc.autoCreateTier1AndTier2.selector, GIstates.AggSeedLocked, TC_AggSeedNotLocked.selector),
+            Phase(x.tc.startT1Aggregation.selector, GIstates.T1nT2Bcreated, TC_NotReadyForT1Aggregation.selector),
+            Phase(x.tc.startT1AggregationReveal.selector, GIstates.T1AggregationStarted, TC_T1RevealCannotBeStarted.selector),
+            Phase(x.tc.finalizeT1Aggregation.selector, GIstates.T1AggregationRevealStarted, TC_NotReadyToFinalizeT1.selector),
+            Phase(x.tc.startT2Aggregation.selector, GIstates.T1AggregationDone, TC_NotReadyForT2Aggregation.selector),
+            Phase(x.tc.startT2AggregationReveal.selector, GIstates.T2AggregationStarted, TC_T2RevealCannotBeStarted.selector),
+            Phase(x.tc.finalizeT2Aggregation.selector, GIstates.T2AggregationRevealStarted, TC_NotReadyToFinalizeT2.selector),
+            Phase(x.tc.slashAuditors.selector, GIstates.T2AggregationDone, TC_NotReadyToSlashAuditors.selector),
+            Phase(x.tc.slashAggregators.selector, GIstates.AuditorsSlashed, TC_NotReadyToSlashAggregators.selector)
         ];
-        bytes4[7] memory step = [
-            x.tc.createAuditorsBatches.selector,
-            x.tc.closeLMsubmissionsEvaluation.selector,
-            x.tc.autoCreateTier1AndTier2.selector,
-            x.tc.finalizeT1Aggregation.selector,
-            x.tc.finalizeT2Aggregation.selector,
-            x.tc.slashAuditors.selector,
-            x.tc.slashAggregators.selector
-        ];
-        bytes4[7] memory no = [
-            TC_AuditSeedNotLocked.selector,
-            TC_LMEvalCannotBeFinished.selector,
-            TC_AggSeedNotLocked.selector,
-            TC_NotReadyToFinalizeT1.selector,
-            TC_NotReadyToFinalizeT2.selector,
-            TC_NotReadyToSlashAuditors.selector,
-            TC_NotReadyToSlashAggregators.selector
-        ];
-        uint256 i = _pick(seed, "phase", 7);
-        if (x.tc.GIstate() == allowed[i]) return;
+        if (x.tc.GIstate() == all[i].allowed) return;
         _mustFail(
-            x.owner, address(x.tc), abi.encodeWithSelector(step[i], gi), no[i], "R10: a phase was opened out of order"
+            x.owner,
+            address(x.tc),
+            all[i].step == x.tc.setTestDataAssignedFlag.selector
+                ? abi.encodeCall(x.tc.setTestDataAssignedFlag, (gi, true))
+                : abi.encodeWithSelector(all[i].step, gi),
+            all[i].no,
+            "R10: a phase was opened out of order"
         );
+        _note(string.concat("step out of order refused: ", vm.toString(i)));
     }
 
     function _joinAtTheWrongTime(uint256 m, uint256 gi) internal {
@@ -810,6 +896,33 @@ contract SystemHandler is SystemRound {
                 "R9: a stranger wrote the final model"
             );
             _note("seat theft refused");
+        } else if (s == GIstates.LMSevaluationRevealStarted && r.auditBatches > 0 && !_in(v, r.auditSeats[0])) {
+            _mustFail(
+                v,
+                address(x.ta),
+                abi.encodeCall(x.ta.revealAuditScore, (gi, 0, r.auditUpdates[0][0], 50, true, _salt(v))),
+                TA_NotAssignedAuditor.selector,
+                "R9: a stranger scored"
+            );
+            _note("seat theft refused while answers are opened");
+        } else if (s == GIstates.T1AggregationRevealStarted && !_in(v, r.seats[0])) {
+            _mustFail(
+                v,
+                address(x.tc),
+                abi.encodeCall(x.tc.revealT1Aggregation, (gi, 0, r.truthResult[0], _salt(v))),
+                TC_NotBatchAggregator.selector,
+                "R9: a stranger combined"
+            );
+            _note("seat theft refused while answers are opened");
+        } else if (s == GIstates.T2AggregationRevealStarted && r.hasT2 && !_in(v, r.seats[T2])) {
+            _mustFail(
+                v,
+                address(x.tc),
+                abi.encodeCall(x.tc.revealT2Aggregation, (gi, 0, keccak256("mine"), _salt(v))),
+                TC_NotBatchAggregator.selector,
+                "R9: a stranger wrote the final model"
+            );
+            _note("seat theft refused while answers are opened");
         }
     }
 
