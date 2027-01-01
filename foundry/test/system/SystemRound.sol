@@ -51,6 +51,15 @@ abstract contract SystemRound is SystemPowers {
         } else if (s == GIstates.AuditorsBatchesCreated) {
             _handOutTestData(m, gi, seed);
         } else if (s == GIstates.AuditTestDataAssigned) {
+            if (r.auditBatches > 0) {
+                _mustFail(
+                    r.auditSeats[0][0],
+                    address(x.ta),
+                    abi.encodeCall(x.ta.commitAuditScore, (gi, 0, r.auditUpdates[0][0], keccak256("early"))),
+                    TA_CommitPhaseNotOpen.selector,
+                    "R10: a score was sealed before its phase"
+                );
+            }
             _open(m, abi.encodeCall(x.tc.startLMsubmissionsEvaluation, (gi)));
         } else if (s == GIstates.LMSevaluationStarted) {
             if (_scoreAll(m, gi, seed, false)) {
@@ -63,12 +72,14 @@ abstract contract SystemRound is SystemPowers {
         } else if (s == GIstates.AggSeedLocked) {
             _drawCombining(m, gi);
         } else if (s == GIstates.T1nT2Bcreated) {
+            _sealResultTooEarly(x, gi, 0, r);
             _open(m, abi.encodeCall(x.tc.startT1Aggregation, (gi)));
         } else if (s == GIstates.T1AggregationStarted) {
             if (_combineAll(m, gi, seed, false, false)) _open(m, abi.encodeCall(x.tc.startT1AggregationReveal, (gi)));
         } else if (s == GIstates.T1AggregationRevealStarted) {
             if (_combineAll(m, gi, seed, false, true)) _closeCombining(m, gi, false);
         } else if (s == GIstates.T1AggregationDone) {
+            if (r.hasT2) _sealResultTooEarly(x, gi, T2, r);
             _open(m, abi.encodeCall(x.tc.startT2Aggregation, (gi)));
         } else if (s == GIstates.T2AggregationStarted) {
             if (_combineAll(m, gi, seed, true, false)) _open(m, abi.encodeCall(x.tc.startT2AggregationReveal, (gi)));
@@ -914,6 +925,18 @@ abstract contract SystemRound is SystemPowers {
         if (_persona(m, gi, a) != Persona.Cheats) return rounds[m][gi].truthResult[group];
         bool together = uint256(keccak256(abi.encode(runSalt, m, gi, group, "together"))) % 2 == 0;
         return keccak256(abi.encode("false", m, gi, group, together ? address(0) : a));
+    }
+
+    function _sealResultTooEarly(Model storage x, uint256 gi, uint256 group, Round storage r) internal {
+        _mustFail(
+            r.seats[group][0],
+            address(x.tc),
+            group == T2
+                ? abi.encodeCall(x.tc.commitT2Aggregation, (gi, 0, keccak256("early")))
+                : abi.encodeCall(x.tc.commitT1Aggregation, (gi, group, keccak256("early"))),
+            group == T2 ? TC_T2AggregationNotStarted.selector : TC_T1AggregationNotStarted.selector,
+            "R10: a result was sealed before its phase"
+        );
     }
 
     function _sealResultTooLate(uint256 m, uint256 gi, uint256 group, address a) internal {
