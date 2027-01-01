@@ -286,6 +286,26 @@ contract KnownBrokenTest is HandPlayed {
         assertTrue(_isOver(), "R5 #222: a year later, the round still can't end");
     }
 
+    /// @dev #470. The representative bans an aggregator in the middle of a round.
+    ///      Their third missed duty would put them in jail, which is refused for
+    ///      someone banned, and with it everyone's penalties and the round's end.
+    function test_470_roundEndsWhenSomeoneIsBanned() public {
+        _toCombining(6, 3);
+        (, address[] memory who,,,) = tc.getTier1Batch(1, 0);
+        // Two misses from earlier rounds.
+        for (uint256 i = 0; i < 2; i++) {
+            vm.prank(address(tc));
+            stake.slashPartial(who[2], 3 ether, "missed", 1);
+        }
+        vm.prank(rep);
+        stake.blacklistValidator(who[2]);
+        _combineT1(0, [TRUE_RESULT, TRUE_RESULT, bytes32(0)]);
+        _owner("finalizeT1Aggregation(uint256)");
+        _combineT2(3);
+        _tryToEnd(true);
+        assertTrue(_isOver(), "R5 #470: a ban froze the round for everyone");
+    }
+
     /// @dev #440. Nobody sends an update.
     function test_440_roundEndsWithNoUpdates() public {
         _toScoring(6, 0);
