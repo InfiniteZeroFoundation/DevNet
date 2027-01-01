@@ -180,6 +180,9 @@ contract DinFairLaunchDistributor is
         if (to == address(0)) revert InvalidAddress();
 
         uint256 deadline = uint256(vestingStart) + vestingDuration + SWEEP_GRACE_PERIOD;
+        // deadline includes a 30-day SWEEP_GRACE_PERIOD; a few seconds of
+        // validator timestamp drift at the boundary is immaterial here.
+        // forge-lint: disable-next-line(block-timestamp)
         if (block.timestamp < deadline) revert SweepTooEarly();
 
         uint256 sweepAmount = totalFunded - totalClaimedPrincipal;

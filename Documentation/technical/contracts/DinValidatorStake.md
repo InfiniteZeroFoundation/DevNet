@@ -55,7 +55,7 @@ Its central safety property: a validator cannot misbehave and then withdraw befo
 | `maxConcurrentRegistrationsPerStakeUnit` | `0` (off) | `setMaxConcurrentRegistrationsPerStakeUnit` | When non-zero, task contracts cap a validator's concurrent GI registrations at `(stake / MIN_STAKE) × value` |
 | `s5RecidivismWindow` | `5` GIs | `setS5RecidivismParams` | Rolling window for counting partial slashes |
 | `s5RecidivismThreshold` | `3` | `setS5RecidivismParams` (`0 < threshold ≤ window`) | Partial slashes within the window that trigger escalation |
-| `s5JailDuration` | `7 days` | `setS5RecidivismParams` (non-zero) | Jail length applied on escalation |
+| `s5JailDuration` | `7 days` | `setS5RecidivismParams` (`0 <` value `≤ MAX_S5_JAIL_DURATION`, 365 days) | Jail length applied on escalation |
 | `s5GlobalWindow` | `7 days` | `setS5GlobalParams` (both 0 = off, or both > 0) | Time window over which partial slashes from **every** slasher contract are counted (issue No. 193) |
 | `s5GlobalThreshold` | `6` | `setS5GlobalParams` | Partial slashes within `s5GlobalWindow`, from any slasher contract, that trigger escalation. `0` = global level off, which is also what a proxy upgraded from an earlier version reads until the setter is called |
 | `s6NoParticipationThreshold` | `3` | `setS6NoParticipationThreshold` (non-zero) | No-participation count at which S6 slashing starts |
