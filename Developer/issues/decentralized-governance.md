@@ -1,5 +1,7 @@
 # Decentralized Governance
 
+> **Decided by Abraham, December 27, 2026: votes are never weighted by coins.** The one possible exception is a dispute over network economics that affect validators, where the people staking as validators could vote, weighted by their stake. This follows [IZP-1](https://github.com/InfiniteZeroFoundation/IZPs/blob/main/IZP-1.md) and replaces this document's earlier recommendation of token-weighted voting. See [DD-2](../design/DESIGN_DECISIONS.md#dd-2--dao-voting-power-model-coin-weighted-vs-quadratic-vs-non-coin-based).
+
 ## Summary
 
 This issue covers how DIN should move from an admin-owned platform to decentralized governance through one or more DAOs.
@@ -197,84 +199,26 @@ But DIN should be careful here.
 
 DIN should **not** start with raw quadratic voting on freely transferable DIN balances.
 
-A better near-term governance default is:
+Nor should it use linear token-weighted voting. The direction is:
 
-- binding governance based on **snapshot voting power from staked or locked DIN**
-- optional delegation
-- quorum and proposal thresholds
-- timelocked execution
+- **protocol rules:** open discussion and rough consensus through the IZP process, with no token vote
+- **network economics that affect validators:** the same, and only if a dispute can't be settled, a possible vote by validators weighted by stake
+- quorums and time delays for any vote that is held
 
 If the protocol wants quadratic behavior later, it should only be considered after DIN has:
 
 - clear identity or anti-Sybil assumptions
-- locked or non-transferable voting power
+- voting credits that don't come from holding tokens
 - tested governance demand for that complexity
-
-A reasonable compromise is:
-
-- use token-weighted voting for binding governance
-- optionally use quadratic or reputation-weighted **signaling** for non-binding sentiment
 
 ## Basis Of Voting Power
 
-The most natural basis is DIN-based governance power, but not raw wallet balances.
+Holding, locking or escrowing DIN gives no voting power.
 
-Recommended direction:
+- **In general:** where a vote is needed, voters are recognized in some way other than coins, such as one vote per person, or credits for role and contribution. Which to use is open, and each needs a way to stop one person voting as many.
+- **Possible exception:** in a dispute over network economics that affect validators, validators could vote, weighted by **staked DIN** measured at a snapshot block. They bear the cost of bad economic settings through their stake. Whether delegated stake counts is open.
 
-- voting power should come from **staked DIN**, **locked DIN**, or **vote-escrowed DIN**
-- voting power should be measured at a snapshot block
-- delegated voting should be supported
-
-This is better than free-balance voting because it:
-
-- makes governance participation more intentional
-- reduces short-term manipulation
-- aligns governance with long-term protocol commitment
-
-Possible options:
-
-### Option 1. Staked DIN
-
-Pros:
-
-- aligned with network participation
-- easier to justify economically
-
-Cons:
-
-- favors validators and active operators
-- may underrepresent model owners or long-term token holders who do not stake
-
-### Option 2. Locked DIN
-
-Pros:
-
-- cleaner governance commitment signal
-- easier to separate governance from validator economics
-
-Cons:
-
-- requires additional locking mechanics
-
-### Option 3. Hybrid
-
-Pros:
-
-- can combine staking and governance participation
-- more flexible long-term
-
-Cons:
-
-- more complex to reason about
-
-### Recommendation
-
-Start with one of these two:
-
-- locked DIN governance power, or
-- staked DIN governance power with explicit delegation
-
-Raw transferable-balance voting is likely too weak for production.
+An earlier version of this section compared staked, locked and hybrid DIN voting power. Those options no longer apply, apart from the exception above.
 
 ## Who Can Make Proposals?
 
@@ -282,7 +226,7 @@ DIN should not allow unrestricted zero-cost proposal spam.
 
 Proposal creation should be gated by at least one of:
 
-- minimum voting power threshold
+- sponsorship by a minimum number of recognized participants
 - proposal bond or deposit
 - delegated sponsorship
 - reputation or role requirements for some proposal categories
@@ -530,11 +474,10 @@ Reasonable safeguards:
 
 One practical direction is a layered architecture:
 
-### Layer 1. Token / Voting Power Layer
+### Layer 1. Voter Recognition Layer
 
-- DIN locked or staked for governance power
-- delegation supported
-- snapshot-based accounting
+- voters recognized without coins (method open)
+- for disputes over validator economics only: a possible stake-weighted validator vote, with snapshot-based accounting
 
 ### Layer 2. Proposal Layer
 
@@ -603,17 +546,19 @@ Only later, if justified:
 - Should model approval and manifest approval remain direct DAO votes, or should governance delegate those to a smaller elected committee?
 - Should validator blacklisting and unblacklisting require the same threshold?
 - Should treasury proposals and contract-upgrade proposals require supermajority?
-- Should DIN governance power come from staked DIN, locked DIN, or a hybrid?
+- How should voters be recognized without coins?
+- Which settings count as network economics, and what counts as a dispute that triggers a validator vote?
+- Should stake delegated to a validator count in that vote?
 - Should quadratic voting be used anywhere beyond non-binding signaling?
-- Should model owners, validators, and token holders all vote in one chamber, or should DIN eventually separate roles?
+- Should model owners, validators, and other participants vote in one chamber, or should DIN eventually separate roles?
 
 ## Good Contribution Directions
 
 - define the minimum DAO scope for platform-level admin replacement
 - design governance contracts and timelock flow
-- propose a voting-power model based on DIN commitment rather than raw balance
+- propose a way to recognize voters that doesn't depend on coins
 - design blacklist and unblacklist appeal mechanics
-- compare token-weighted and quadratic voting for DIN specifically
+- compare one vote per person with credits for role and contribution, for DIN specifically
 - prototype proposal categories with different thresholds
 - document off-chain discussion plus on-chain execution workflow
 
@@ -621,9 +566,10 @@ Only later, if justified:
 
 DIN should move the authority currently held by the DIN-Representative admin key and platform-contract owners into a DAO-based governance system for production.
 
-The recommended default is not raw quadratic voting on transferable DIN. A stronger first step is:
+Votes are not weighted by coins, linearly or quadratically. The first steps are:
 
-- snapshot-based governance power from staked or locked DIN
+- open discussion and rough consensus through the IZP process
+- a way to recognize voters without coins
 - proposal thresholds
 - quorum rules
 - category-specific voting requirements

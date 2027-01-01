@@ -86,7 +86,7 @@ Slashing consequences (§8.1): immediate slash for incorrect aggregation scores 
 - **Chain-agnostic** posture; validator revenue: aggregation services, compute provision, evaluation services, network fees in native chain currency (ETH on Optimism/Arbitrum-style L2s). A dedicated "Layer AI" chain is floated as a possible future.
 - **DPoS delegation**: token holders can delegate to validators without running nodes; no minimum for delegators (validators do have minimums); commission on delegation rewards; auto-compounding.
 - Emission: inflation-funded staking rewards with an Ethereum-2-style decreasing rate, plus fee-funded burn.
-- **Governance:** DIN Proposal Protocols (DPPs); **non-coin-based voting credits** for most decisions (anti-plutocracy), community vote required for economic-parameter changes; infrastructure improvements can ship without a vote.
+- **Governance:** DIN Proposal Protocols (DPPs); votes are never weighted by coins (anti-plutocracy), with a possible stake-weighted validator vote on disputes over validator economics, community vote required for economic-parameter changes; infrastructure improvements can ship without a vote.
 - **Public goods:** a share of network fees to open-source funding via quadratic funding (Gitcoin/GovGit-style).
 - Privacy default: data-owner encryption of model updates, but open/unencrypted updates are a per-application choice (§8.4, §9 open-source discussion).
 
@@ -115,7 +115,7 @@ Items to feed into ROADMAP.md, `Documentation/`, and `issues/`:
 | 6 | Test-set resampling (40% pool / ~20% per round / full 40% final) | Not visible in current docs | Candidate `issues/` entry for the evaluation pipeline |
 | 7 | DPoS delegation, no delegator minimum, commissions, auto-compounding | Not implemented | Feeds P3 token-utility design (Weeks 11–13); decide in/out of scope for P3 |
 | 8 | Inflation emission + fee burn (Eth2-style decay) | P3 emission-model task upcoming | Use §8.1 as the reference model |
-| 9 | Non-coin-based voting (DPPs), quadratic public-goods funding | P3 DAO-governed parameter controls planned | Governance design should note the paper's anti-plutocratic stance |
+| 9 | Non-coin-based voting (DPPs), quadratic public-goods funding | P3 DAO-governed parameter controls planned | Principle set in DD-2 (Dec 27, 2026): never coin-weighted, except possibly a stake-weighted validator vote on disputes over validator economics |
 | 10 | Asynchronous FL orchestration requirements (§9) | P4 `dind` daemon phase | Import §9's async bullet list into the P4 design doc as requirements |
 | 11 | BlockFlow median scoring, commit-then-reveal between validators | BlockFLow-inspired scoring shipped (WP 2.2); hardening in P3 | Verify commit-then-reveal (anti score-copying) is included in the hardening scope |
 | 12 | HE/ZKP validator evaluation (Zama, EZKL) | Not started | Long-term; park as `discussion/` or future-phase item |
