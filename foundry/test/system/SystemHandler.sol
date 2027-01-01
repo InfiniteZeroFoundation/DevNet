@@ -751,6 +751,7 @@ contract SystemHandler is SystemRound {
         } else if (what == 6) {
             if (gi > 0) _release(m, gi);
             if (gi > 0) _drawStaysFixed(m, gi);
+            if (gi > 0) _otherRounds(m, gi, seed);
         } else if (what < 9) {
             _phaseOutOfOrder(m, gi, seed);
         } else {
@@ -808,6 +809,134 @@ contract SystemHandler is SystemRound {
             "R10: a phase was opened out of order"
         );
         _note(string.concat("step out of order refused: ", vm.toString(i)));
+    }
+
+    /// @dev The setting-up is done once, and the new model's score has its moment.
+    function _setUpIsOver(uint256 m, uint256 gi) internal {
+        DINTaskCoordinator tc = models[m].tc;
+        address t = address(tc);
+        address o = models[m].owner;
+        string memory why = "R10: a running model was set up again";
+        _mustFail(
+            o,
+            t,
+            abi.encodeCall(tc.setGenesisModelIpfsHash, (bytes32(uint256(5)))),
+            TC_GenesisModelHashCannotBeSet.selector,
+            why
+        );
+        _mustFail(
+            o,
+            t,
+            abi.encodeCall(tc.setDINTaskAuditorContract, (outsider)),
+            TC_TaskAuditorContractCannotBeSet.selector,
+            why
+        );
+        _mustFail(
+            o, t, abi.encodeCall(tc.setDINTaskCoordinatorAsSlasher, ()), TC_CoordinatorCannotBeSetAsSlasher.selector, why
+        );
+        _mustFail(o, t, abi.encodeCall(tc.setDINTaskAuditorAsSlasher, ()), TC_AuditorCannotBeSetAsSlasher.selector, why);
+        if (tc.GIstate() == GIstates.T2AggregationDone) return;
+        _mustFail(
+            o,
+            t,
+            abi.encodeCall(tc.setTier2Score, (gi, 5)),
+            TC_NotReadyToSetTier2Score.selector,
+            "R10: the new model was scored outside its phase"
+        );
+    }
+
+    /// @dev Everything that belongs to the current round is refused for the one
+    ///      before it and the one after it.
+    function _otherRounds(uint256 m, uint256 gi, uint256 seed) internal {
+        Model storage x = models[m];
+        _setUpIsOver(m, gi);
+        uint256 other = _pick(seed, "side", 2) == 0 ? gi + 1 : gi - 1;
+        string memory why = "R10: something was done for another round";
+        bytes4[23] memory calls = [
+            x.tc.startDINaggregatorsRegistration.selector,
+            x.tc.registerDINaggregator.selector,
+            x.tc.closeDINaggregatorsRegistration.selector,
+            x.tc.startDINauditorsRegistration.selector,
+            x.tc.closeDINauditorsRegistration.selector,
+            x.tc.startLMsubmissions.selector,
+            x.tc.closeLMsubmissions.selector,
+            x.tc.createAuditorsBatches.selector,
+            x.tc.startLMsubmissionsEvaluation.selector,
+            x.tc.startLMsubmissionsEvaluationReveal.selector,
+            x.tc.closeLMsubmissionsEvaluation.selector,
+            x.tc.autoCreateTier1AndTier2.selector,
+            x.tc.startT1Aggregation.selector,
+            x.tc.startT1AggregationReveal.selector,
+            x.tc.finalizeT1Aggregation.selector,
+            x.tc.startT2Aggregation.selector,
+            x.tc.startT2AggregationReveal.selector,
+            x.tc.finalizeT2Aggregation.selector,
+            x.tc.slashAuditors.selector,
+            x.tc.slashAggregators.selector,
+            x.tc.endGI.selector,
+            x.tc.lockAggSeed.selector,
+            x.tc.lockAuditSeed.selector
+        ];
+        for (uint256 i = 0; i < calls.length; i++) {
+            _mustFail(x.owner, address(x.tc), abi.encodeWithSelector(calls[i], other), TC_WrongGI.selector, why);
+        }
+        bytes[6] memory more = [
+            abi.encodeCall(x.tc.setTestDataAssignedFlag, (other, true)),
+            abi.encodeCall(x.tc.setTier2Score, (other, 5)),
+            abi.encodeCall(x.tc.commitT1Aggregation, (other, 0, keccak256("x"))),
+            abi.encodeCall(x.tc.commitT2Aggregation, (other, 0, keccak256("x"))),
+            abi.encodeCall(x.tc.revealT1Aggregation, (other, 0, keccak256("x"), 0)),
+            abi.encodeCall(x.tc.revealT2Aggregation, (other, 0, keccak256("x"), 0))
+        ];
+        for (uint256 i = 0; i < more.length; i++) {
+            _mustFail(x.owner, address(x.tc), more[i], TC_WrongGI.selector, why);
+        }
+        bytes[4] memory auditors = [
+            abi.encodeCall(x.ta.registerDINAuditor, (other)),
+            abi.encodeCall(x.ta.submitLocalModel, (keccak256("x"), other)),
+            abi.encodeCall(x.ta.assignAuditTestDataset, (other, 0, hex"00", _wrappedKeys(), 0)),
+            abi.encodeCall(x.ta.reassignAuditTestDataset, (other, 0, hex"00", _wrappedKeys(), 0))
+        ];
+        for (uint256 i = 0; i < auditors.length; i++) {
+            _mustFail(x.owner, address(x.ta), auditors[i], TA_WrongGI.selector, why);
+        }
+        bytes[5] memory paired = [
+            abi.encodeCall(x.ta.createAuditorsBatches, (other, bytes32(uint256(1)))),
+            abi.encodeCall(x.ta.setTestDataAssignedFlag, (other, true)),
+            abi.encodeCall(x.ta.finalizeEvaluation, (other)),
+            abi.encodeCall(x.ta.slashAuditors, (other)),
+            abi.encodeCall(x.ta.settleRewards, (other, 1))
+        ];
+        for (uint256 i = 0; i < paired.length; i++) {
+            _mustFail(address(x.tc), address(x.ta), paired[i], TA_WrongGI.selector, why);
+        }
+        _mustFail(
+            x.owner,
+            address(x.tc),
+            abi.encodeCall(x.tc.releaseGIRegistrationSlots, (gi + 1)),
+            TC_GINotEnded.selector,
+            "R8: places given back for a round to come"
+        );
+        _note("other rounds left alone");
+        // Someone who had a seat in the last round comes back to it.
+        if (gi < 2 || rounds[m][gi - 1].auditBatches == 0) return;
+        address a = rounds[m][gi - 1].auditSeats[0][_pick(seed, "late", 3)];
+        uint256 u = rounds[m][gi - 1].auditUpdates[0][0];
+        _mustFail(
+            a,
+            address(x.ta),
+            abi.encodeCall(x.ta.commitAuditScore, (gi - 1, 0, u, keccak256("x"))),
+            TA_WrongGI.selector,
+            why
+        );
+        _mustFail(
+            a,
+            address(x.ta),
+            abi.encodeCall(x.ta.revealAuditScore, (gi - 1, 0, u, 50, true, _salt(a))),
+            TA_WrongGI.selector,
+            why
+        );
+        _note("an old seat was refused");
     }
 
     function _joinAtTheWrongTime(uint256 m, uint256 gi) internal {

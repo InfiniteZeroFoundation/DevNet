@@ -63,16 +63,20 @@ contract RareCasesTest is HandPlayed {
         assertFalse(stake.isValidatorActive(v), "R4: new misses don't add up after a jail");
     }
 
-    /// @dev A score exactly at the limit is still allowed. One past it isn't.
-    function test_aScoreAtTheLimitIsNotPunished() public {
+    /// @dev One batch scores three updates. Seat i gives score[i] to the first
+    ///      answers[i] of them. Then the round goes on to the auditors' penalties.
+    function _scoresAndPenalties(uint256[3] memory score, uint256[3] memory answers)
+        internal
+        returns (address[] memory who)
+    {
         vm.prank(owner);
         ta.setS3SlashingEnabled(true);
         _toScoring(6, 3);
-        (, address[] memory who, uint256[] memory idx,) = ta.getAuditorsBatch(1, 0);
-        uint256[3] memory score = [uint256(90), 50, 91]; // the middle is 90, the limit 40
+        uint256[] memory idx;
+        (, who, idx,) = ta.getAuditorsBatch(1, 0);
         for (uint256 pass = 0; pass < 2; pass++) {
             for (uint256 i = 0; i < 3; i++) {
-                for (uint256 j = 0; j < idx.length; j++) {
+                for (uint256 j = 0; j < answers[i]; j++) {
                     vm.prank(who[i]);
                     if (pass == 0) {
                         ta.commitAuditScore(1, 0, idx[j], _sealScore(score[i], true, who[i], 1, 0, idx[j]));
@@ -93,7 +97,19 @@ contract RareCasesTest is HandPlayed {
         _combineT2(3);
         _owner("finalizeT2Aggregation(uint256)");
         _owner("slashAuditors(uint256)");
+    }
+
+    /// @dev A score exactly at the limit is still allowed.
+    function test_aScoreAtTheLimitIsNotPunished() public {
+        // The middle is 90, and the limit 40.
+        address[] memory who = _scoresAndPenalties([uint256(90), 50, 91], [uint256(3), 3, 3]);
         assertEq(stake.slashableStakeOf(who[1]), MIN_STAKE, "R4: punished for a score at the limit");
+    }
+
+    /// @dev A score far from the middle and a missed one: only the miss is charged.
+    function test_twoFaultsInOneBatchAreChargedOnce() public {
+        address[] memory who = _scoresAndPenalties([uint256(0), 90, 90], [uint256(1), 3, 3]);
+        assertEq(stake.slashableStakeOf(who[0]), MIN_STAKE - MISS, "R4: one batch, punished twice");
     }
 
     // ── R2: who may work, and whose stake is whose ───────────────────────────
@@ -113,6 +129,18 @@ contract RareCasesTest is HandPlayed {
         vm.prank(v);
         stake.reactivate();
         assertTrue(stake.isValidatorActive(v), "R2: could not come back after jail");
+    }
+
+    /// @dev Lifting a ban doesn't end a jail that is still running.
+    function test_aLiftedBanDoesNotEndAJail() public {
+        address v = _rich("both");
+        vm.prank(address(tc));
+        stake.jailValidator(v, 7 days, "x");
+        vm.startPrank(rep);
+        stake.blacklistValidator(v);
+        stake.unblacklistValidator(v);
+        vm.stopPrank();
+        assertFalse(stake.isValidatorActive(v), "R2: a lifted ban ended a jail");
     }
 
     /// @dev Someone who adds stake on the way out is still on the way out.
@@ -143,6 +171,41 @@ contract RareCasesTest is HandPlayed {
         vm.prank(v);
         stake.claimUnstaked();
         assertEq(stake.slashableStakeOf(v), 20 * MIN_STAKE, "R2: wrong stake after a ban");
+    }
+
+    // ── R1: bonds ────────────────────────────────────────────────────────────
+
+    /// @dev One person wins two challenges and collects both bonds at once.
+    function test_twoWonChallengesGiveTwoBondsBack() public {
+        _toCombining(9, 6);
+        for (uint256 pass = 0; pass < 2; pass++) {
+            for (uint256 b = 0; b < 2; b++) {
+                (, address[] memory who,,,) = tc.getTier1Batch(1, b);
+                for (uint256 i = 0; i < 3; i++) {
+                    vm.prank(who[i]);
+                    if (pass == 0) tc.commitT1Aggregation(1, b, _sealResult(FALSE_RESULT, who[i], 1, false, b));
+                    else tc.revealT1Aggregation(1, b, FALSE_RESULT, _salt(who[i]));
+                }
+            }
+            if (pass == 0) _owner("startT1AggregationReveal(uint256)");
+        }
+        _owner("finalizeT1Aggregation(uint256)");
+        address c = _validator("challenger", 0);
+        uint256 had = token.balanceOf(c);
+        DINTaskCoordinator.TierKind t = DINTaskCoordinator.TierKind.Tier1;
+        for (uint256 b = 0; b < 2; b++) {
+            vm.prank(c);
+            tc.openDispute(1, t, b);
+        }
+        vm.roll(vm.getBlockNumber() + 8);
+        for (uint256 b = 0; b < 2; b++) {
+            tc.lockDisputeSeed(1, t, b);
+            _rule(abi.encodeCall(tc.resolveDispute, (1, t, b, true)));
+            _rule(abi.encodeCall(tc.settleRecomputation, (1, t, b, true)));
+        }
+        vm.prank(c);
+        tc.claimDisputeBond();
+        assertEq(token.balanceOf(c), had, "R1: a bond went missing");
     }
 
     // ── R1: money in the shared contracts ────────────────────────────────────
@@ -201,6 +264,8 @@ contract RareCasesTest is HandPlayed {
         vm.expectRevert(DINModelRegistry.TaskCoordinatorAlreadyRegistered.selector);
         registry.approveModel(second);
         registry.rejectModel(second);
+        vm.expectRevert(DINModelRegistry.AlreadyProcessed.selector);
+        registry.approveModel(second);
         vm.stopPrank();
 
         uint256 purse = owner.balance;
@@ -214,6 +279,55 @@ contract RareCasesTest is HandPlayed {
         assertEq(_papers(1), bytes32(uint256(9)), "R10: the wrong model's papers changed");
         assertEq(_papers(0), other, "R10: the wrong model's papers changed");
         assertEq(address(registry).balance, had + REGISTRATION_FEE * 12, "R1: the registry's ETH is wrong");
+
+        // A stopped model's papers stay as they are.
+        vm.prank(rep);
+        registry.disableModel(1);
+        _mustFail(
+            owner,
+            address(registry),
+            abi.encodeCall(registry.requestManifestUpdate, (1, bytes32(uint256(10)))),
+            DINModelRegistry.ModelIsDisabled.selector,
+            "R10: a stopped model got new papers"
+        );
+    }
+
+    /// @dev A model is stopped by its number in the registry, whatever number
+    ///      its owner typed in when deploying it.
+    function test_aStoppedModelIsStoppedUnderItsRealNumber() public {
+        vm.startPrank(owner);
+        DINTaskCoordinator c = new DINTaskCoordinator(address(stake), 999);
+        DINTaskAuditor a = new DINTaskAuditor(address(stake), address(c), 999, address(registry));
+        c.setDINTaskAuditorContract(address(a));
+        vm.stopPrank();
+        vm.startPrank(rep);
+        platform.addSlasherContract(address(c));
+        platform.addSlasherContract(address(a));
+        vm.stopPrank();
+        vm.deal(owner, 1 ether);
+        vm.startPrank(owner);
+        c.setDINTaskCoordinatorAsSlasher();
+        c.setDINTaskAuditorAsSlasher();
+        c.setGenesisModelIpfsHash(bytes32(uint256(1)));
+        a.setDinToken(address(token));
+        uint256 id = registry.requestModelRegistration{value: REGISTRATION_FEE}(
+            bytes32(uint256(1)), address(c), address(a), true
+        );
+        token.approve(address(a), 1 ether);
+        vm.stopPrank();
+        vm.prank(rep);
+        registry.approveModel(id);
+        vm.prank(owner);
+        a.depositRewards(1, 1 ether);
+        vm.prank(rep);
+        registry.disableModel(1);
+        _mustFail(
+            owner,
+            address(c),
+            abi.encodeWithSignature("startGI(uint256)", 1),
+            TA_ModelDisabled.selector,
+            "R10: a stopped model started a round"
+        );
     }
 
     function _papers(uint256 m) internal view returns (bytes32 cid) {
@@ -244,6 +358,37 @@ contract RareCasesTest is HandPlayed {
         platform.depositAndMint{value: 0.0006 ether}();
         _buy(buyer, 0.0004 ether);
         assertEq(platform.totalMinted(), made + 1000 ether, "R1: the count of INZ made is wrong");
+        _mustFail(
+            rep,
+            address(emission),
+            abi.encodeCall(emission.fundGI, (2, address(ta))),
+            DinCoordinator.MintCapExceeded.selector,
+            "R1: issuance went past the limit"
+        );
+    }
+
+    /// @dev Once the test-network faucet is closed, nobody can buy from it.
+    function test_aClosedFaucetStaysClosed() public {
+        vm.prank(rep);
+        platform.retireFaucet();
+        address buyer = makeAddr("buyer");
+        vm.deal(buyer, 1 ether);
+        vm.expectRevert(DinCoordinator.FaucetRetired.selector);
+        vm.prank(buyer);
+        platform.depositAndMint{value: 1 ether}();
+    }
+
+    /// @dev A contract taken off the router's list can't send fees through it.
+    function test_aRemovedFeeSourceIsRefused() public {
+        vm.prank(rep);
+        router.removeFeeSource(address(platform));
+        _mustFail(
+            address(platform),
+            address(router),
+            abi.encodeCall(router.routeFeeETH, (address(platform))),
+            DinFeeRouter.NotFeeSource.selector,
+            "R10: a contract kept a power that was taken away"
+        );
     }
 
     /// @dev The treasury's part of the fees has a ceiling.

@@ -48,7 +48,7 @@ contract LivingTest is Test {
     function test_mostRoundsReachTheEnd() public {
         vm.pauseGasMetering();
         uint256 games = vm.envOr("LIVING_GAMES", uint256(60));
-        string[45] memory what = [
+        string[47] memory what = [
             "rounds started",
             "rounds finished",
             "rounds finished with a model",
@@ -93,10 +93,12 @@ contract LivingTest is Test {
             "added stake while in jail",
             "added stake while leaving",
             "scoring another batch's update refused",
-            "seat theft refused while answers are opened"
+            "seat theft refused while answers are opened",
+            "other rounds left alone",
+            "an old seat was refused"
         ];
         uint256[20] memory outOfOrder;
-        uint256[45] memory total;
+        uint256[47] memory total;
         uint256 gamesWithAFullRound;
         uint256[3] memory rare;
         for (uint256 g = 0; g < games; g++) {
@@ -107,7 +109,7 @@ contract LivingTest is Test {
             }
             handler.windDown();
             handler.checkRules();
-            uint256[45] memory got;
+            uint256[47] memory got;
             for (uint256 w = 0; w < what.length; w++) got[w] = handler.seen(what[w]);
             uint256[3] memory few = [
                 handler.seen("stuck: too few aggregators (#222)"),

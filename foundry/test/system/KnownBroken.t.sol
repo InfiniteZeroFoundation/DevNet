@@ -160,6 +160,12 @@ abstract contract HandPlayed is SystemBase {
         vm.warp(vm.getBlockTimestamp() + 365 days);
         vm.prank(makeAddr("stranger"));
         (bool stopped,) = address(tc).call(abi.encodeWithSignature("abortGI(uint256)", 1));
+        if (stopped) {
+            // By the design, giving the places back is a second call, open to anyone.
+            vm.prank(makeAddr("stranger"));
+            (bool given,) = address(tc).call(abi.encodeCall(tc.releaseGIRegistrationSlots, (1)));
+            given;
+        }
         if (stopped || !ownerIsThere) return;
         string[14] memory steps = [
             "startLMsubmissionsEvaluationReveal(uint256)",
