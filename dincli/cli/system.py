@@ -1781,14 +1781,17 @@ def distribute_mnist(
     accounts_list = []
     if clients:
         demo_mode = get_config("demo_mode")
-        if not start_client_index:
-            start_client_index = 2
 
         for i in range(num_clients):
+            key_index = start_client_index + i
             if demo_mode:
-                private_key = get_demo_private_key(i + start_client_index)
+                private_key = get_demo_private_key(key_index)
             else:
-                private_key = get_env_key("ETH_PRIVATE_KEY_" + str(i + start_client_index))
+                key_name = f"ETH_PRIVATE_KEY_{key_index}"
+                private_key = get_env_key(key_name, None, False)
+                if not private_key:
+                    console.print(f"[red]❌ {key_name} is not set in .env[/red]")
+                    raise typer.Exit(1)
 
             acct = Account.from_key(private_key)
             accounts_list.append(acct.address)
