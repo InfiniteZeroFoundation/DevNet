@@ -81,4 +81,4 @@ To satisfy FL privacy constraints while still achieving fair reward weighting an
 ## Related
 
 - [DP-Shapley: Deterministic, Gas-Bounded Shapley Settlement for On-Chain Federated Learning](https://doi.org/10.1109/dapps69803.2026.00017) (2026). The team determined that this can't be used for our purposes either. "DP" here means deterministic-practical, not differential privacy.
-- [Scoring ideas that may transfer](../design/scoring-auditing-references.md#5-what-transfers-from-the-t-rize-fusée-lab-papers-and-two-related-ones-january-2027)
+- [Recent scoring papers, for interest](../design/scoring-auditing-references.md#5-recent-scoring-papers-for-interest-january-2027)
