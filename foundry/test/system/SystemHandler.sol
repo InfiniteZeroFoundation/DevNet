@@ -611,6 +611,8 @@ contract SystemHandler is SystemRound {
         if (how == 2) {
             // The owner says nothing.
             if (vm.getBlockNumber() <= d.expires) {
+                // Even in the last block the owner may still answer.
+                vm.roll(d.expires);
                 _mustFail(outsider, address(x.ta), close, TA_DisputeWindowClosed.selector, "R10: closed too early");
                 vm.roll(d.expires + 1);
                 vm.warp(vm.getBlockTimestamp() + 4 hours);

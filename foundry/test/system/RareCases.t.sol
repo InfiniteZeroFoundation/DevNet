@@ -281,14 +281,129 @@ contract RareCasesTest is HandPlayed {
         assertEq(address(registry).balance, had + REGISTRATION_FEE * 12, "R1: the registry's ETH is wrong");
 
         // A stopped model's papers stay as they are.
+        vm.prank(owner);
+        uint256 waiting = registry.requestManifestUpdate{value: REGISTRATION_FEE}(1, bytes32(uint256(10)));
         vm.prank(rep);
         registry.disableModel(1);
+        _mustFail(
+            rep,
+            address(registry),
+            abi.encodeCall(registry.approveManifestUpdate, (waiting)),
+            DINModelRegistry.ModelIsDisabled.selector,
+            "R10: a stopped model got new papers"
+        );
         _mustFail(
             owner,
             address(registry),
             abi.encodeCall(registry.requestManifestUpdate, (1, bytes32(uint256(10)))),
             DINModelRegistry.ModelIsDisabled.selector,
             "R10: a stopped model got new papers"
+        );
+    }
+
+    /// @dev Someone who has handed a contract over can't have it registered as theirs.
+    function test_aModelThatChangedHandsIsNotApproved() public {
+        vm.deal(owner, 1 ether);
+        for (uint256 i = 0; i < 2; i++) {
+            (DINTaskCoordinator c, DINTaskAuditor a) = _pair();
+            vm.startPrank(owner);
+            uint256 id = registry.requestModelRegistration{value: REGISTRATION_FEE}(0, address(c), address(a), true);
+            if (i == 0) c.transferOwnership(makeAddr("buyer"));
+            else a.transferOwnership(makeAddr("buyer"));
+            vm.stopPrank();
+            _mustFail(
+                rep,
+                address(registry),
+                abi.encodeCall(registry.approveModel, (id)),
+                i == 0
+                    ? DINModelRegistry.CoordinatorOwnershipChanged.selector
+                    : DINModelRegistry.AuditorOwnershipChanged.selector,
+                "R10: a model was approved for someone who no longer owns it"
+            );
+        }
+    }
+
+    /// @dev Setting up waits until the representative has authorized each contract.
+    function test_settingUpNeedsAuthorization() public {
+        vm.startPrank(owner);
+        DINTaskCoordinator c = new DINTaskCoordinator(address(stake), 1);
+        DINTaskAuditor a = new DINTaskAuditor(address(stake), address(c), 1, address(registry));
+        c.setDINTaskAuditorContract(address(a));
+        vm.stopPrank();
+        string memory why = "R10: a model went on without being authorized";
+        bytes memory first = abi.encodeCall(c.setDINTaskCoordinatorAsSlasher, ());
+        bytes memory second = abi.encodeCall(c.setDINTaskAuditorAsSlasher, ());
+        _mustFail(owner, address(c), first, TC_CoordinatorIsNotSlasher.selector, why);
+        vm.prank(rep);
+        platform.addSlasherContract(address(c));
+        _must(owner, address(c), first, "R5: an authorized contract was refused");
+        _mustFail(owner, address(c), second, TC_AuditorIsNotSlasher.selector, why);
+    }
+
+    /// @dev Three auditors sign up and one leaves before the draw.
+    function test_noBatchWhenOneOfThreeAuditorsLeft() public {
+        _owner("startDINaggregatorsRegistration(uint256)");
+        _owner("closeDINaggregatorsRegistration(uint256)");
+        _owner("startDINauditorsRegistration(uint256)");
+        for (uint256 i = 0; i < 3; i++) {
+            auds.push(_validator("auditor", i));
+            vm.prank(auds[i]);
+            ta.registerDINAuditor(1);
+        }
+        _owner("closeDINauditorsRegistration(uint256)");
+        _owner("startLMsubmissions(uint256)");
+        for (uint256 i = 0; i < 3; i++) {
+            vm.prank(makeAddr(string.concat("client", vm.toString(i))));
+            ta.submitLocalModel(keccak256(abi.encode(i)), 1);
+        }
+        _owner("closeLMsubmissions(uint256)");
+        vm.prank(auds[0]);
+        stake.unstake(MIN_STAKE);
+        vm.roll(vm.getBlockNumber() + 8);
+        tc.lockAuditSeed(1);
+        _mustFail(
+            owner,
+            address(tc),
+            abi.encodeCall(tc.createAuditorsBatches, (1)),
+            TA_NotEnoughAuditors.selector,
+            "R9: a batch without auditors"
+        );
+    }
+
+    /// @dev An empty seal is refused, for scores and for both kinds of results.
+    function test_anEmptySealIsRefused() public {
+        _toScoring(6, 3);
+        (, address[] memory who, uint256[] memory idx,) = ta.getAuditorsBatch(1, 0);
+        _mustFail(
+            who[0],
+            address(ta),
+            abi.encodeCall(ta.commitAuditScore, (1, 0, idx[0], 0)),
+            TA_EmptyCommitHash.selector,
+            "R10: an empty seal was accepted"
+        );
+        _score(address(0));
+        vm.roll(vm.getBlockNumber() + 8);
+        tc.lockAggSeed(1);
+        _owner("autoCreateTier1AndTier2(uint256)");
+        _owner("startT1Aggregation(uint256)");
+        (, who,,,) = tc.getTier1Batch(1, 0);
+        _mustFail(
+            who[0],
+            address(tc),
+            abi.encodeCall(tc.commitT1Aggregation, (1, 0, 0)),
+            TC_T1EmptyCommitHash.selector,
+            "R10: an empty seal was accepted"
+        );
+        _combineT1(0, _all(TRUE_RESULT));
+        _owner("finalizeT1Aggregation(uint256)");
+        _owner("startT2Aggregation(uint256)");
+        (, who,,) = tc.getTier2Batch(1, 0);
+        _mustFail(
+            who[0],
+            address(tc),
+            abi.encodeCall(tc.commitT2Aggregation, (1, 0, 0)),
+            TC_T2EmptyCommitHash.selector,
+            "R10: an empty seal was accepted"
         );
     }
 
