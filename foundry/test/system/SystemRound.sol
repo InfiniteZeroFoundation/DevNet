@@ -365,7 +365,7 @@ abstract contract SystemRound is SystemPowers {
             // Today this is a plain arithmetic underflow in the shuffle.
             assertTrue(
                 !ok && keccak256(ret) == keccak256(abi.encodeWithSignature("Panic(uint256)", 0x11)),
-                "R5: known problem #440 has changed, update the rules"
+                "R5: known problem #440 behaves differently: a fix, or a new bug?"
             );
             return _stuck(m, "stuck: no update came in (#440)");
         }
@@ -682,7 +682,7 @@ abstract contract SystemRound is SystemPowers {
                 address(x.tc),
                 data,
                 TC_FailedToFinalizeEvaluation.selector,
-                "R5: known problem #440 has changed, update the rules"
+                "R5: known problem #440 behaves differently: a fix, or a new bug?"
             );
             return _stuck(m, "stuck: no update was scored (#440)");
         }
@@ -790,7 +790,7 @@ abstract contract SystemRound is SystemPowers {
                 address(x.tc),
                 data,
                 TC_NotEnoughApprovedModels.selector,
-                "R5: known problem #440 has changed, update the rules"
+                "R5: known problem #440 behaves differently: a fix, or a new bug?"
             );
             return _stuck(m, "stuck: fewer than three accepted (#440)");
         }
@@ -1034,7 +1034,7 @@ abstract contract SystemRound is SystemPowers {
                 address(x.tc),
                 data,
                 opened == 0 ? TC_NoSubmissions.selector : TC_InsufficientSubmissions.selector,
-                "R5: known problem #222 has changed, update the rules"
+                "R5: known problem #222 behaves differently: a fix, or a new bug?"
             );
             return _stuck(m, tier2 ? "stuck: final batch did not answer (#222)" : "stuck: a batch did not answer (#222)");
         }
