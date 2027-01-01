@@ -14,7 +14,7 @@ Newest first. One entry per session.
 - **Fixed:** all of it. 133 of the 134 planted bugs are caught; the other changes a function nobody calls.
 - **Checks:** all pass on both branches, including 2,560 random games.
 - **Raised on GitHub:** #470 (banning someone during a round can stop that round from ending).
-- **Held for Abraham:** one file.
+- **Held for Abraham:** one file. Later that day he decided to post it as open issues: #471, #472, #473 and #474. New findings still go to him first.
 - **Also:** the design for stopping a stuck round was merged on 31 December, so piece 6 is now `waiting`, behind the pause and piece 5.
 - **Next session:** piece 2, the gas measurements.
 

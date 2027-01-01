@@ -12,7 +12,7 @@ Status: `waiting` · `working` · `proven` · `not proven` · `needs full round`
 | 2 | Measure every call that loops over people or batches against the limit of 16,777,216 gas for one transaction | #402, #78 | nothing | waiting | A table for 100, 500, 1,000, 2,000 and 10,000 submissions, from a test anyone can run. Each call is its own transaction (`forge test --isolate`), with 300 auditors and 300 aggregators, worst case, including the base cost. Sizes that can't run say "not measured" |
 | 3 | A whole round on GitHub, on `loop/testnet` | #228 | nothing | waiting | The Full GI check passes, with a link to the run. If it can't be started from here, say so |
 | 4 | A whole round that isn't perfect: one missing aggregator and one dispute, through the real command-line tool | #228, #154 | 3 | waiting | A test in `tests/dincli/` that passes in the same check, or fails and shows exactly where |
-| 4c | Held for Abraham (1 January) | | Abraham | stuck | Abraham says what to do with it |
+| 4c | The findings held on 1 January, now public: list them in `system/RULES.md` and add their tests to `KnownBroken` | #471, #472, #473, #474 | nothing | waiting | Each has a row under Broken and a test that fails today under its own issue number |
 | 4b | Held for Abraham (30 December) | | Abraham | stuck | Abraham says what to do with it |
 
 **PAUSE: contract changes start here.** Abraham and the team look first. Until this is cleared, the loop keeps working on pieces that change no contract.
