@@ -675,16 +675,22 @@ def distribute_mnist(
 
         demo_mode = get_config("demo_mode")
 
-        if not start_client_index:
-            start_client_index = 2
+        if start_client_index < 0:
+            console.print("[red]❌ start_client_index must be >= 0[/red]")
+            raise typer.Exit(1)
 
         for i in range(num_clients):
 
+            index = i + start_client_index
             if demo_mode:
-                private_key = get_demo_private_key(i+start_client_index)
+                private_key = get_demo_private_key(index)
             else:
-                private_key = get_env_key("ETH_PRIVATE_KEY_"+str(i+start_client_index))
-                
+                key_name = "ETH_PRIVATE_KEY_" + str(index)
+                private_key = get_env_key(key_name)
+                if not private_key:
+                    console.print(f"[red]❌ {key_name} is not set in .env[/red]")
+                    raise typer.Exit(1)
+
             acct = Account.from_key(private_key)
             accounts_list.append(acct.address)
 
