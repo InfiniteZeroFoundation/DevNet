@@ -78,6 +78,37 @@ Cited by the white paper alongside BlockFlow because BlockFlow's model-sharing g
 
 ---
 
+## 5. Recent scoring papers, for interest (January 2027)
+
+Mostly from the T-RIZE (FUSÉE) Lab at ÉTS Montréal; plain-language entries are in the White-Paper repo's [RESEARCH.md](https://github.com/InfiniteZeroFoundation/White-Paper/blob/main/RESEARCH.md). This section is about evaluation (how good an update is), not reward. It is background reading: **it proposes no change and adds no step to a round.** Most of these were read as abstracts only.
+
+### The one finding worth knowing
+
+Today each update is tested **on its own**. Another way is to ask whether the combined model gets worse when the update is **left out**. That is `leave_one_out`, already in our [mode library](../issues/scoring-mechanism/design.md) and compared with other methods in [Private and Robust Contribution Evaluation](https://arxiv.org/abs/2602.21721) (2026).
+
+A toy simulation (`scripts/update_scoring_probe.py`) scored both by log loss:
+
+| Data | Useful honest updates scored below zero: on its own → left out | Random-label updates scored above zero: on its own → left out |
+|---|---|---|
+| Even | 1% → 0% | 0% → 1% |
+| Uneven | 49% → 4% | 0% → 2% |
+| Very uneven | 99% → 7% | 0% → 22% |
+
+With accuracy in place of loss, left-out scoring let through 22%, 50% and 74% of the random-label updates.
+
+**Limits.** One small digit classifier, eight updates per round, 200 rounds per setting, honest auditors and one kind of bad update. It doesn't run our services or contracts. In larger batches each update moves the average less, so the effect may be lost in noise. Related: [#455](https://github.com/InfiniteZeroFoundation/DevNet/issues/455), [#406](https://github.com/InfiniteZeroFoundation/DevNet/issues/406).
+
+### For interest only
+
+- **Proving the work was done.** [RzkFL](https://doi.org/10.1109/blockchain67634.2025.00028) (2025) proves that a model's output was computed correctly. [Privacy-Preserving Genomic Classification](https://doi.org/10.1109/flics70075.2026.11621902) (2026) generates proofs that participants' updates are valid, under stated assumptions. [A review of zero-knowledge proofs for AI](https://doi.org/10.1109/bcca66705.2025.11229769) (2025) covers the wider field. We have not seen costs. Related: [#458](https://github.com/InfiniteZeroFoundation/DevNet/issues/458).
+- **Validators dropping weak models.** In [FeDAG](https://doi.org/10.1109/bcca71090.2026.11838089) (2026) validators agree to prune stale or low-accuracy models, which is close to our pass mark.
+- **Participants checking on their own data.** [ShaRP-FL](https://neurips.cc/virtual/2026/179504) (2026) and [MultiConfederated Learning](https://arxiv.org/abs/2404.13421) (2024) do this. Not a priority for us: it would add a step, and reports from people with no stake are easy to fake.
+- **More than one measure.** [Beyond performance-wise Contribution Evaluation](https://arxiv.org/abs/2602.22470) (2026) found that no participant was best on robustness, fairness and privacy at once.
+
+**Doesn't fit us:** choosing devices by auction ([FL-MAB](https://doi.org/10.1145/3477314.3507050)), ranking models by popularity (MultiConfederated Learning), and weighting selection by stake ([CurvedJury](https://doi.org/10.1109/dapps69803.2026.00012); see [why we rejected it](../rejected-ideas/stake-weighted-validator-selection.md)).
+
+---
+
 ## Mapping to task_210726_6 deliverables
 
 | Task item | Paper precedent |
