@@ -78,6 +78,71 @@ Cited by the white paper alongside BlockFlow because BlockFlow's model-sharing g
 
 ---
 
+## 5. What transfers from the T-RIZE (FUSÉE) Lab papers, and two related ones (January 2027)
+
+The question here is **evaluation**: how good is an update, and can we trust whoever says so? Reward (what an update earns) is separate and is not covered. Plain-language entries for the lab's papers are in the White-Paper repo's [RESEARCH.md](https://github.com/InfiniteZeroFoundation/White-Paper/blob/main/RESEARCH.md).
+
+Read so far: abstracts only for ShaRP-FL, RzkFL, FL-MAB and CurvedJury; summaries of the full text for MultiConfederated Learning and Everybody-Else. Nothing here is a decision.
+
+### Summary
+
+| Idea | From | Verdict | Open issue it helps |
+|---|---|---|---|
+| Score an update by what happens when it is **left out** of the average, using loss and not accuracy | Leave-one-out, already in our mode library; compared in [Everybody-Else](https://arxiv.org/abs/2602.21721) (2026) | **Test next** | [#455](https://github.com/InfiniteZeroFoundation/DevNet/issues/455), [#406](https://github.com/InfiniteZeroFoundation/DevNet/issues/406) |
+| Participants check the new global model on their own held-back data and report better or worse | [ShaRP-FL](https://neurips.cc/virtual/2026/179504) (2026), [MultiConfederated Learning](https://arxiv.org/abs/2404.13421) (2024) | **Try as a signal only** | [#406](https://github.com/InfiniteZeroFoundation/DevNet/issues/406) |
+| Prove that a score came from really running the model on the test data | [RzkFL](https://doi.org/10.1109/blockchain67634.2025.00028) (2025) | **Watch**; cost unknown | [#458](https://github.com/InfiniteZeroFoundation/DevNet/issues/458) |
+| Nobody's report counts toward their own score | Everybody-Else | **Same rule we already plan** | [#410](https://github.com/InfiniteZeroFoundation/DevNet/issues/410) |
+| A draw that anyone can re-check from a committed seed | [CurvedJury](https://doi.org/10.1109/dapps69803.2026.00012) (2026) | **Mostly have it**; not its stake weighting ([rejected](../rejected-ideas/stake-weighted-validator-selection.md)) | [#181](https://github.com/InfiniteZeroFoundation/DevNet/issues/181) |
+| Auction for choosing devices | [FL-MAB](https://doi.org/10.1145/3477314.3507050) (2022) | **Does not fit**: we are open to anyone | none |
+| Ranking a model by its popularity | MultiConfederated Learning | **Does not fit**: submitting needs no stake, so fake accounts could inflate it | none |
+
+### 5.1 Left-out scoring: a first test
+
+Today each update is tested **on its own**. Honest updates from unusual data often look bad alone and still help the average (#455, #406). Left-out scoring asks the other question: does the combined model get worse without this update?
+
+`scripts/update_scoring_probe.py` compares both, and our `mc_marginal_gain` method, with the exact Shapley value. It is a toy: one small digit classifier, eight updates per round, 200 rounds per row, each scored by log loss on 400 test examples.
+
+| Data | Method | Useful honest updates scored below zero | Random-label updates scored above zero |
+|---|---|---|---|
+| Even | On its own | 1% | 0% |
+| Even | **Left out** | 0% | 1% |
+| Uneven | On its own | 49% | 0% |
+| Uneven | **Left out** | 4% | 2% |
+| Very uneven | On its own | 99% | 0% |
+| Very uneven | **Left out** | 7% | 22% |
+
+"Useful" means the exact Shapley value is above zero.
+
+- **Loss matters.** With accuracy in place of loss, left-out scoring let through 22%, 50% and 74% of the random-label updates.
+- **It is not enough alone on very uneven data**, where about one in five random-label updates got through.
+- **Cost is similar to today:** about one model test per update (10 tests for a batch of 8, against 9).
+- **For ranking** updates in a batch, averaging the two scores matched the exact order best in every setting (rank correlation 0.83 to 0.94). Five random orderings, as in `mc_marginal_gain`, gave 0.41 to 0.74 at more than twice the tests. The averaged score still rejects honest work on uneven data, so it suits comparison and not admission.
+- **No randomness.** Auditors with the same files should get the same left-out score, apart from hardware differences. Random orderings need a shared seed.
+
+**Limits.** It does not run our services or contracts. It assumes honest auditors, and tries one kind of bad update: no reversed, scaled or colluding updates. In a batch of 100 each update moves the average far less, so the effect may be lost in noise. An auditor must also hold the whole batch, and a bad update in it affects everyone else's score.
+
+**Next step:** add left-out scoring with loss to the comparison in #455, on the reference model, at batch sizes 3, 10 and 100, with reversed and scaled updates.
+
+### 5.2 Participants as a second opinion
+
+ShaRP-FL has clients measure contributions on their own private validation data. In MultiConfederated Learning each learner tests models on its own held-back data before choosing which to train. Our scores rest on the model owner's test data, and a pass mark is only as fair as that data is representative (white paper §9.3).
+
+A participant could test the old and new global model on its own held-back data and report only "better", "same" or "worse". Many "worse" reports would suggest the test data misses someone.
+
+It should not decide admission, pay or slashing. Participants hold no stake, so reports can be faked in bulk, and nobody can re-check them. Each report also reveals a little about private data. Neither source, as far as we have read, explains how a false report would be caught.
+
+### 5.3 Proof that an auditor did the work
+
+Nothing on-chain shows whether an auditor really ran the evaluation (white paper §5.1), and #458 shows that guessing can go unnoticed. RzkFL proves, layer by layer, that a model's output was computed correctly, with a proof that can be checked on Ethereum. In principle the same kind of proof could cover "this score came from this model on this test data".
+
+The abstract gives no proving times or costs, and an audit runs a model over many examples. Zero-knowledge evaluation is already listed as a later layer in the [feasibility report](feasibility-report.md). The cheaper options in #458 come first.
+
+### 5.4 One number is not the whole picture
+
+[Beyond performance-wise Contribution Evaluation](https://arxiv.org/abs/2602.22470) (2026) scored clients on robustness, fairness and privacy as well as performance. No client was best at everything, and performance often ran against the others. This supports keeping eligibility, utility and contribution apart, as the [scoring design](../issues/scoring-mechanism/design.md) does.
+
+---
+
 ## Mapping to task_210726_6 deliverables
 
 | Task item | Paper precedent |

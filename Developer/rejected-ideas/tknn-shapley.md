@@ -77,3 +77,8 @@ To satisfy FL privacy constraints while still achieving fair reward weighting an
 1. **`leave_one_out` (LOO)**: Estimates client contribution by comparing the utility of the global model aggregated *with* the client's update against the global model aggregated *without* that client's update. This relies only on validation data and the model updates, which the auditor already possesses.
 2. **`marginal_global_delta`**: Measures how much the client update improves the global model relative to a baseline model.
 3. **Screening and Anomaly Scoring**: Detects malformed models, peer deviation, and update norm bounds without requiring raw training data access.
+
+## Related
+
+- [DP-Shapley: Deterministic, Gas-Bounded Shapley Settlement for On-Chain Federated Learning](https://doi.org/10.1109/dapps69803.2026.00017) (2026). The team determined that this can't be used for our purposes either. "DP" here means deterministic-practical, not differential privacy.
+- [Scoring ideas that may transfer](../design/scoring-auditing-references.md#5-what-transfers-from-the-t-rize-fusée-lab-papers-and-two-related-ones-january-2027)
