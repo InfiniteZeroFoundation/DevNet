@@ -316,6 +316,23 @@ abstract contract SystemRound is SystemPowers {
                 keccak256(abi.encodePacked(blockhash(due), gi, audit ? "AUD" : "AGG")),
                 "R9: the draw does not come from the announced block"
             );
+            _drawStaysFixed(m, gi);
+        }
+    }
+
+    /// @dev Once a draw is fixed, nobody can draw again or send the round back.
+    function _drawStaysFixed(uint256 m, uint256 gi) internal {
+        DINTaskCoordinator tc = models[m].tc;
+        string memory why = "R9: a draw was made twice";
+        if (tc.auditSeed(gi) != 0) {
+            _mustFail(
+                outsider, address(tc), abi.encodeCall(tc.lockAuditSeed, (gi)), TC_AuditSeedAlreadyLocked.selector, why
+            );
+        }
+        if (tc.aggSeed(gi) != 0) {
+            _mustFail(
+                outsider, address(tc), abi.encodeCall(tc.lockAggSeed, (gi)), TC_AggSeedAlreadyLocked.selector, why
+            );
         }
     }
 
@@ -365,6 +382,9 @@ abstract contract SystemRound is SystemPowers {
         r.auditBatches = n;
         uint256 seated;
         bool[] memory used = new bool[](r.clients.length);
+        uint256[] memory drawn = new uint256[](r.clients.length);
+        for (uint256 i = 0; i < drawn.length; i++) drawn[i] = i;
+        drawn = _shuffledUpdates(drawn, x.tc.auditSeed(gi), "AUD_IDX");
         for (uint256 b = 0; b < n; b++) {
             (, address[] memory who, uint256[] memory idx,) = x.ta.getAuditorsBatch(gi, b);
             assertEq(who.length, 3, "R9: an audit batch needs three auditors");
@@ -379,13 +399,15 @@ abstract contract SystemRound is SystemPowers {
             assertTrue(idx.length == 2 || idx.length == 3, "R9: wrong batch size");
             for (uint256 i = 0; i < idx.length; i++) {
                 assertFalse(used[idx[i]], "R9: an update was sent to two batches");
+                assertEq(idx[i], drawn[3 * b + i], "R9: the updates to score don't follow the draw");
                 used[idx[i]] = true;
             }
             r.auditUpdates[b] = idx;
             seated += idx.length;
         }
         if (working == r.auditors.length) {
-            address[] memory order = _shuffled(r.auditors, x.tc.auditSeed(gi), "AUD_ADDR");
+            address[] memory order =
+                _shuffled(r.auditors, keccak256(abi.encodePacked(x.tc.auditSeed(gi), "AUD_ADDR")));
             for (uint256 i = 0; i < 3 * n; i++) {
                 assertEq(r.auditSeats[i / 3][i % 3], order[i], "R9: the auditors' seats don't follow the draw");
             }
@@ -399,17 +421,37 @@ abstract contract SystemRound is SystemPowers {
 
     /// @dev The published shuffle: from the end down, swap with a place chosen by
     ///      the draw. When nobody has left, seats are handed out in this order.
-    function _shuffled(address[] storage from, bytes32 seed, string memory tag)
-        internal
-        view
-        returns (address[] memory list)
-    {
+    function _shuffled(address[] storage from, bytes32 s) internal view returns (address[] memory list) {
         list = from;
+        for (uint256 i = list.length - 1; i > 0; i--) {
+            uint256 j = uint256(keccak256(abi.encodePacked(s, i, list.length))) % (i + 1);
+            (list[i], list[j]) = (list[j], list[i]);
+        }
+    }
+
+    /// @dev The same shuffle for the updates, which always follow the draw.
+    function _shuffledUpdates(uint256[] memory list, bytes32 seed, string memory tag)
+        internal
+        pure
+        returns (uint256[] memory)
+    {
         bytes32 s = keccak256(abi.encodePacked(seed, tag));
         for (uint256 i = list.length - 1; i > 0; i--) {
             uint256 j = uint256(keccak256(abi.encodePacked(s, i, list.length))) % (i + 1);
             (list[i], list[j]) = (list[j], list[i]);
         }
+        return list;
+    }
+
+    /// @dev The accepted updates, in the order they came in, then shuffled.
+    function _drawnToCombine(uint256 m, uint256 gi) internal view returns (uint256[] memory list) {
+        Round storage r = rounds[m][gi];
+        list = new uint256[](r.approved.length);
+        uint256 n;
+        for (uint256 u = 0; u < r.clients.length; u++) {
+            if (_contains(r.approved, u)) list[n++] = u;
+        }
+        return _shuffledUpdates(list, models[m].tc.aggSeed(gi), "AGG_IDX");
     }
 
     /// @dev How many of these updates have a place in n batches of three.
@@ -436,6 +478,11 @@ abstract contract SystemRound is SystemPowers {
                 "R5: the owner could not hand out test data"
             );
             _checkTestData(m, gi, b, 0);
+            if (b + 1 < r.auditBatches) {
+                _mustFail(
+                    x.owner, address(x.tc), done, TA_TestDataNotAssigned.selector, "R10: scoring opened without test data"
+                );
+            }
         }
         _open(m, done);
     }
@@ -605,6 +652,17 @@ abstract contract SystemRound is SystemPowers {
                 );
             }
             if (probe) _mustFail(a, address(ta), data, TA_AlreadyCommitted.selector, "R10: sealed twice");
+            if (probe && r.auditBatches > 1) {
+                uint256 other = r.auditUpdates[(b + 1) % r.auditBatches][0];
+                _mustFail(
+                    a,
+                    address(ta),
+                    abi.encodeCall(ta.commitAuditScore, (gi, b, other, seal)),
+                    TA_InvalidModelIndex.selector,
+                    "R9: an auditor scored another batch's update"
+                );
+                _note("scoring another batch's update refused");
+            }
         }
     }
 
@@ -630,6 +688,14 @@ abstract contract SystemRound is SystemPowers {
         }
         _open(m, data);
         x.drawBlock = vm.getBlockNumber() + 7;
+        address late = r.auditSeats[0][0];
+        _mustFail(
+            late,
+            address(x.ta),
+            abi.encodeCall(x.ta.revealAuditScore, (gi, 0, r.auditUpdates[0][0], 50, true, _salt(late))),
+            TA_RevealPhaseNotOpen.selector,
+            "R10: a score was opened after its phase"
+        );
         for (uint256 u = 0; u < r.clients.length; u++) {
             (,,,, bool evaluated,, uint256 median) = _submission(x.ta, gi, u);
             assertEq(median, r.median[u], "R6: the score is not the middle one");
@@ -740,6 +806,7 @@ abstract contract SystemRound is SystemPowers {
         assertEq(n, _min(_min(need, joined / 3), working / 3), "R9: wrong number of T1 batches");
         r.t1Batches = n;
         uint256 combined;
+        uint256[] memory drawn = _drawnToCombine(m, gi);
         for (uint256 b = 0; b < n; b++) {
             (, address[] memory who, uint256[] memory idx,,) = x.tc.getTier1Batch(gi, b);
             _seat(r, b, who);
@@ -747,6 +814,7 @@ abstract contract SystemRound is SystemPowers {
             assertTrue(idx.length == 2 || idx.length == 3, "R9: wrong T1 batch size");
             for (uint256 i = 0; i < idx.length; i++) {
                 assertTrue(_contains(r.approved, idx[i]), "R6: an update that failed was combined");
+                assertEq(idx[i], drawn[3 * b + i], "R9: the updates to combine don't follow the draw");
                 for (uint256 c = 0; c <= b; c++) {
                     uint256[] memory other;
                     if (c < b) (,, other,,) = x.tc.getTier1Batch(gi, c);
@@ -773,7 +841,8 @@ abstract contract SystemRound is SystemPowers {
             _note("no final batch: too few aggregators (#431)");
         }
         if (working == joined) {
-            address[] memory order = _shuffled(r.aggregators, x.tc.aggSeed(gi), "AGG_ADDR");
+            address[] memory order =
+                _shuffled(r.aggregators, keccak256(abi.encodePacked(x.tc.aggSeed(gi), "AGG_ADDR")));
             for (uint256 i = 0; i < 3 * n; i++) {
                 assertEq(r.seats[i / 3][i % 3], order[i], "R9: the aggregators' seats don't follow the draw");
             }
@@ -970,6 +1039,18 @@ abstract contract SystemRound is SystemPowers {
             return _stuck(m, tier2 ? "stuck: final batch did not answer (#222)" : "stuck: a batch did not answer (#222)");
         }
         _open(m, data);
+        if (n > 0) {
+            address late = r.seats[tier2 ? T2 : 0][0];
+            _mustFail(
+                late,
+                address(x.tc),
+                tier2
+                    ? abi.encodeCall(x.tc.revealT2Aggregation, (gi, 0, keccak256("late"), _salt(late)))
+                    : abi.encodeCall(x.tc.revealT1Aggregation, (gi, 0, keccak256("late"), _salt(late))),
+                tier2 ? TC_T2RevealPhaseNotOpen.selector : TC_T1RevealPhaseNotOpen.selector,
+                "R10: a result was opened after its phase"
+            );
+        }
         for (uint256 g = 0; g < n; g++) _accept(m, gi, tier2 ? T2 : g);
     }
 
@@ -1010,6 +1091,14 @@ abstract contract SystemRound is SystemPowers {
     function _penalizeAuditors(uint256 m, uint256 gi, Round storage r) internal {
         uint256 n = r.auditBatches * 3;
         uint256[] memory before = new uint256[](n);
+        r.finalScoreSet = 1 + gi % 100;
+        _must(
+            models[m].owner,
+            address(models[m].tc),
+            abi.encodeCall(models[m].tc.setTier2Score, (gi, r.finalScoreSet)),
+            "R5: the owner could not record the new model's score"
+        );
+        assertEq(models[m].tc.getTier2Score(gi), r.finalScoreSet, "R5: the new model's score went astray");
         for (uint256 i = 0; i < n; i++) {
             address a = r.auditSeats[i / 3][i % 3];
             // 0 marks someone this rule can't speak for.

@@ -160,6 +160,13 @@ abstract contract SystemBase is Test {
         vm.stopPrank();
         vm.prank(rep);
         platform.removeSlasherContract(address(own));
+        _mustFail(
+            address(own),
+            address(stake),
+            abi.encodeCall(stake.slash, (thief, 1, "x")),
+            DinValidatorStake.NotSlasherContract.selector,
+            "R10: a contract kept a power that was taken away"
+        );
     }
 
     /// @dev Buys INZ (called DIN in the code) from the test-network faucet.

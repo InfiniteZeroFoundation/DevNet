@@ -238,8 +238,8 @@ contract HandPlayedRoundTest is HandPlayed {
 ///         As far as possible they ask for an outcome and not for one fix, but
 ///         look again at each test when its issue is fixed. "The round
 ///         comes to an end" is true if the owner can finish it, or if anyone
-///         can stop it with abortGI, the function proposed in PR #337. If the
-///         fix gets another name, change _tryToEnd.
+///         can stop it with abortGI, the function planned in
+///         Developer/design/gi-abort.md. If the fix gets another name, change _tryToEnd.
 ///
 ///         When one starts to pass, move its case into the living test and
 ///         update Developer/loop/system/RULES.md.
@@ -398,6 +398,28 @@ contract KnownBrokenTest is HandPlayed {
         vm.warp(vm.getBlockTimestamp() + 2 days + 1);
         tc.expireDispute(1, DINTaskCoordinator.TierKind.Tier1, 0);
         assertEq(stake.slashableStakeOf(drawn), MIN_STAKE, "R3 #181: punished for not doing what nobody could do");
+    }
+
+    /// @dev #181. The owner never rules on a challenge. Nobody else can close it,
+    ///      so the challenger's bond stays locked.
+    function test_181_bondComesBackWhenTheOwnerNeverRules() public {
+        _toCombining(6, 3);
+        _combineT1(0, _all(TRUE_RESULT));
+        _owner("finalizeT1Aggregation(uint256)");
+        uint256 purse = token.balanceOf(auds[0]);
+        vm.prank(auds[0]);
+        tc.openDispute(1, DINTaskCoordinator.TierKind.Tier1, 0);
+        vm.roll(vm.getBlockNumber() + 8);
+        tc.lockDisputeSeed(1, DINTaskCoordinator.TierKind.Tier1, 0);
+        vm.warp(vm.getBlockTimestamp() + 365 days);
+        (bool closed,) = address(tc).call(
+            abi.encodeCall(tc.expireDispute, (1, DINTaskCoordinator.TierKind.Tier1, 0))
+        );
+        closed;
+        vm.prank(auds[0]);
+        (bool claimed,) = address(tc).call(abi.encodeCall(tc.claimDisputeBond, ()));
+        claimed;
+        assertEq(token.balanceOf(auds[0]), purse, "R1 #181: a year later, the bond is still locked");
     }
 
     /// @dev #441. An auditor challenges the test data. The owner never answers, so
