@@ -26,6 +26,7 @@ Status: `waiting` · `working` · `proven` · `not proven` · `needs full round`
 | 8 | What stands when no two aggregators agree | #433 | 6, and a decision | needs a decision | Question: the white paper (section 5.1) and the issue disagree. The paper lets the most-revealed result stand, with ties going by random order. The issue wants at least two to match |
 | 9 | A round with fewer than three accepted updates closes normally | #440 | 5, and a decision | needs a decision | Question: carry the last model forward, and who gets the aggregators' share? |
 | 10 | Nobody can use up a model's future issuance early | #238 | owner | skipped (owner is on it) | Assigned to Abidoyesimze |
+| 11 | Growing: many rounds, in groups and tiers | #402 | Abraham and Umer | needs design | Abraham said on 2 January 2027 that millions of devices take part over many rounds, not in one. The [proposal](https://github.com/InfiniteZeroFoundation/DevNet/blob/loop/402-many-rounds/Developer/design/many-rounds.md) lists four open decisions. Nothing is built until the design is agreed and recorded in `MECHANISM_DESIGN.md` |
 
 **When a night has nothing else to do:** turn a `mapped` rule into a test, or write a one-page decision note for #431, #433, #440 or #155.
 

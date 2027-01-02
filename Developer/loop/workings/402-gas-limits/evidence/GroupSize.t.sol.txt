@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: UNLICENSED
+pragma solidity ^0.8.28;
+import {GasRound} from "./GasPerTransaction.t.sol";
+import {console} from "forge-std/Test.sol";
+/// One audit group by itself, of any size. The sizes are fixed in the contract's
+/// constructor, so they are written into storage here.
+contract GroupSizeTest is GasRound {
+    uint256 immutable P = vm.envOr("P", uint256(10)); uint256 immutable M = vm.envOr("M", uint256(100));
+    constructor() GasRound(vm.envOr("P", uint256(10)), 3) {}
+    function _set(string memory what, uint256 from, uint256 to) private {
+        for (uint256 s; s < 60; s++) {
+            bool hit = true; uint256[6] memory d = [uint256(3), 3, 2, 2, 50, 2];
+            for (uint256 k; k < 6; k++) if (uint256(vm.load(address(ta), bytes32(s + k))) != d[k]) { hit = false; break; }
+            if (hit) { uint256 q = P / 2 + 1;
+                vm.store(address(ta), bytes32(s), bytes32(P)); vm.store(address(ta), bytes32(s + 1), bytes32(M));
+                vm.store(address(ta), bytes32(s + 2), bytes32(q)); vm.store(address(ta), bytes32(s + 3), bytes32(q)); return; }
+        }
+        revert(what); from; to;
+    }
+    function _yes(uint256 k) private view returns (bool) { return vm.envOr("REFUSE", false) ? k < P / 2 : true; }
+    /// forge-config: default.isolate = true
+    function test_group() public {
+        _set("params", 0, 0);
+        _registerAndSubmit(M);
+        bytes memory d = abi.encodeCall(tc.createAuditorsBatches, (GI));
+        console.log("draw ", _limitNeeded(address(this), address(tc), d)); _take(d);
+        assertEq(ta.AuditorsBatchCount(GI), 1);
+        bytes[] memory keys = new bytes[](P); for (uint256 i; i < P; i++) keys[i] = new bytes(72);
+        ta.assignAuditTestDataset(GI, 0, new bytes(125), keys, bytes32(uint256(1)));
+        tc.setTestDataAssignedFlag(GI, true); tc.startLMsubmissionsEvaluation(GI);
+        (, address[] memory a, uint256[] memory m,) = ta.getAuditorsBatch(GI, 0);
+        assertEq(a.length, P); assertEq(m.length, M);
+        for (uint256 pass; pass < 2; pass++) {
+            for (uint256 k; k < P; k++) for (uint256 j; j < M; j++) {
+                vm.resetGasMetering(); uint256 sc = 95 - k; vm.prank(a[k]);
+                if (pass == 0) ta.commitAuditScore(GI, 0, m[j], keccak256(abi.encode(sc, _yes(k), SALT, a[k], GI, uint256(0), m[j])));
+                else ta.revealAuditScore(GI, 0, m[j], sc, _yes(k), SALT);
+            }
+            if (pass == 0) tc.startLMsubmissionsEvaluationReveal(GI);
+        }
+        console.log("close", _limitNeeded(address(this), address(tc), abi.encodeCall(tc.closeLMsubmissionsEvaluation, (GI))));
+    }
+}
