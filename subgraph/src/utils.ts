@@ -1,4 +1,4 @@
-import { BigInt, Bytes } from "@graphprotocol/graph-ts"
+import { Address, BigInt, Bytes } from "@graphprotocol/graph-ts"
 import { StakeGovernance, Validator } from "../generated/schema"
 
 export const INITIAL_MIN_STAKE = BigInt.fromString("10000000000000000000") // 10 DIN (18 decimals)
@@ -6,6 +6,15 @@ export const INITIAL_MIN_STAKE = BigInt.fromString("10000000000000000000") // 10
 /** Stable entity ID for event-based entities: txHash-logIndex. */
 export function eventId(txHash: Bytes, logIndex: BigInt): string {
   return txHash.toHex() + "-" + logIndex.toString()
+}
+
+/** Copy an Address[] from a contract view call into Bytes[] for GraphQL storage. */
+export function addressesToBytes(addresses: Array<Address>): Array<Bytes> {
+  let out: Array<Bytes> = []
+  for (let i = 0; i < addresses.length; i++) {
+    out.push(addresses[i])
+  }
+  return out
 }
 
 /**
