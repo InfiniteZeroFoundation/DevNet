@@ -12,8 +12,8 @@ Newest first. One entry per session.
 - **Fixed:** all of it. Nobody has read the page since the last fixes.
 - **Planted changes:** 11 of 11 noticed.
 - **Rules page:** #402 is now under Broken, with its own test.
-- **Checks:** CHECKS
-- **Raised on GitHub:** COMMENT
+- **Checks:** all pass on both branches, including 2,560 random games.
+- **Raised on GitHub:** [a comment on #402](https://github.com/InfiniteZeroFoundation/DevNet/issues/402#issuecomment-8303442321) with the numbers and the options.
 - **Held for Abraham:** nothing new.
 - **Next session:** piece 3, a whole round on GitHub.
 
