@@ -1,15 +1,19 @@
-# Widening invitations: each ready device checks privately whether it's invited. The odds
-# start at 1 in 1024 and double each step until enough finish, or everyone may join.
-# speed: lognormal minutes to train. reliab: 8% of invited never finish (paper 9.2: 6-10%).
+# Odds set from how many devices answered last round (aim: 2 invited per place), doubling if
+# too few finish. Half the places go to the first to finish, half are drawn at random from the
+# other invited devices that finish within 60 minutes. Only invited devices are simulated.
 import numpy as np
-rng=np.random.default_rng(1)
-P=2500
-for STEP in (30,):
-  for n in (500,10_000,100_000,1_000_000,5_000_000):
-    u=rng.random(n); t=rng.lognormal(np.log(10),0.6,n); ok=rng.random(n)>0.08
-    k=np.maximum(0,np.ceil(np.log2(np.maximum(u*1024,1e-9)))) ; k=np.minimum(k,10)
-    done=np.where(ok,k*STEP+t,np.inf); order=np.argsort(done)
-    got=order[:P][np.isfinite(done[order[:P]])]; end=done[got].max() if len(got)>=P else 10*STEP+60
-    invited=(k*STEP<=end).sum(); fast=t<=np.median(t)
-    fc=np.argsort(np.where(ok,t,np.inf))[:P]; fc=fc[ok[fc]]
-    print(f"devices {n:>9,} places filled {len(got):>5} invited {invited:>6,} minutes {end:5.0f} fastest half's share: here {fast[got].mean():.0%}, first come first served {fast[fc].mean():.0%}, devices that trained under FCFS: all {n:,}")
+rng=np.random.default_rng(1); P=2500; med=10
+def rnd(n,fastplaces,believed):
+    odds=min(1,2*P/believed); steps=0
+    while True:
+        m=rng.binomial(n,odds); t=rng.lognormal(np.log(med),0.6,m); ok=(rng.random(m)>.08)&(t<60); d=t[ok]
+        if len(d)>=P or odds==1: break
+        odds=min(1,odds*2); steps+=1
+    d.sort(); k=int(P*fastplaces); a=d[:k]; r=d[k:]; b=rng.permutation(r)[:P-k]; got=np.concatenate([a,b])
+    return m,len(got),(got<=med).mean(),(got>2*med).mean(),steps
+for n in (500,10_000,1_000_000,1_000_000_000,5_000_000_000):
+    for f in (1,.5,0):
+        m,g,fa,sl,st=rnd(n,f,n); print(f"{n:>13,} speed places {f:>4.0%} invited {m:>6,} filled {g} faster half {fa:.0%} slowest eighth {sl:.0%} extra steps {st}")
+m=rnd(1_000_000_000,.5,1_000_000); print("1 billion ready, but last round suggested 1 million: invited",f"{m[0]:,}")
+m=rnd(1_000_000,.5,1_000_000_000); print("1 million ready, but last round suggested 1 billion: steps",m[4],"invited",m[0])
+print("rounds for 1e9 once:",1e9/P, "years at one an hour", 1e9/P/24/365)
