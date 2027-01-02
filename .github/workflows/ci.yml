@@ -1,10 +1,12 @@
 name: CI
 
 on:
+  # `main` is the release branch. Running CI there lets its ruleset require
+  # `CI OK`, the first step of the develop -> main release gate (No. 270).
   pull_request:
-    branches: [develop]
+    branches: [develop, main]
   push:
-    branches: [develop]
+    branches: [develop, main]
   # Reports `CI OK` on the merge queue's temporary gh-readonly-queue/* branches.
   # Must land before the ruleset requires the queue, or the queue waits forever
   # for a check that never runs. Discussion 208.
