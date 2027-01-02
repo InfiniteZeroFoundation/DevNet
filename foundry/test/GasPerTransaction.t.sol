@@ -14,7 +14,7 @@ import {DINTaskAuditor} from "../src/DINTaskAuditor.sol";
 import {EnabledModelRegistry} from "./utils/EnabledModelRegistry.sol";
 
 /// @title Does each step of a round fit in one transaction? (issues #402, #78)
-///        This contract plays and measures; the tests are in the two below it.
+///        This contract plays and measures; the tests are in the three below it.
 ///
 /// @notice OP Sepolia rejects a transaction that asks for more than 16,777,216
 ///         gas (EIP-7825). Some steps of a round go through every submission or
@@ -44,7 +44,7 @@ import {EnabledModelRegistry} from "./utils/EnabledModelRegistry.sol";
 ///         - It is found by trying: the same call, from the same state, with
 ///           less and less gas. It is at most 0.1% too high.
 ///         - Each number is compared with the one recorded below. More than 1%
-///           off means the contracts changed: measure again and update both
+///           off, or on the other side of the limit, means the contracts changed: measure again and update both
 ///           this file and the page.
 abstract contract GasRound is Test {
     uint256 internal constant CAP = 16_777_216;
@@ -274,12 +274,13 @@ abstract contract GasRound is Test {
         vm.revertToState(before);
     }
 
-    /// @dev Sizes as the contract describes them: a 125-byte sealed address of
-    ///      the test data, and for each auditor a 92-byte sealed key.
+    /// @dev A 125-byte sealed address of the test data, as the contract
+    ///      describes it, and for each auditor a 72-byte
+    ///      sealed key, as dincli makes them (auditor_batches.py).
     function _testData(uint256 b) internal view returns (bytes memory) {
         bytes[] memory keys = new bytes[](3);
         for (uint256 i; i < 3; i++) {
-            keys[i] = abi.encodePacked(keccak256(abi.encode(b, i)), keccak256("key"), bytes28(keccak256("rest")));
+            keys[i] = abi.encodePacked(keccak256(abi.encode(b, i)), keccak256("key"), bytes8(keccak256("rest")));
         }
         bytes memory where = abi.encodePacked(keccak256("a"), keccak256("b"), keccak256("c"), bytes29(keccak256("d")));
         return abi.encodeCall(ta.assignAuditTestDataset, (GI, b, where, keys, bytes32(b + 1)));
@@ -459,8 +460,10 @@ abstract contract GasRound is Test {
         for (uint256 i; i < auditorCount + aggregatorCount; i++) {
             address who = _person(i);
             if (auditorsMiss ? i >= auditorCount : aggregatorsMiss ? i < auditorCount : true) continue;
-            if (stake.slashableStakeOf(who) < stakeBefore[who]) punished++;
-            if (history && stake.s5EscalationEpoch(who) == 2) jailed++;
+            uint256 paid = stakeBefore[who] - stake.slashableStakeOf(who);
+            if (paid > 0) punished++;
+            if (stake.s5EscalationEpoch(who) == (history ? 2 : 1)) jailed++;
+            if (auditorsMiss) assertTrue(paid == 0 || paid == (history ? 10 ether : 3 ether), "not the usual penalty");
         }
         uint256 auditBatches = ta.AuditorsBatchCount(GI);
         uint256 otherBatches = tc.tier1BatchCount(GI) + (_hasT2() ? 1 : 0);
@@ -569,6 +572,16 @@ contract GasPerTransactionTest is GasRound {
         vm.revertToState(before);
         _registerAndSubmit(122);
         _check("createAuditorsBatches", 122, _drawLimit(_batchesFor(122, auditorCount)), 16_906_250);
+    }
+
+    /// @dev A draw that doesn't fit gets smaller when auditors leave.
+    /// forge-config: default.isolate = true
+    function test_drawFitsAgainWhenAuditorsLeave() public {
+        _registerAndSubmit(500);
+        for (uint256 i; i < 200; i++) _leave(auds[i]);
+        bytes memory draw = abi.encodeCall(tc.createAuditorsBatches, (GI));
+        _step("createAuditorsBatches, 200 auditors left", 500, draw, 14_581_250);
+        assertEq(ta.AuditorsBatchCount(GI), 33);
     }
 
     /// forge-config: default.isolate = true
@@ -712,17 +725,29 @@ contract GasPerTransactionTest is GasRound {
     }
 }
 
+/// @notice The limit is reached with far fewer than 300 auditors too.
+contract FewerAuditorsGasPerTransactionTest is GasRound {
+    constructor() GasRound(135, 138) {}
+
+    /// forge-config: default.isolate = true
+    function test_135auditors_134updates() public {
+        _registerAndSubmit(134);
+        bytes memory draw = abi.encodeCall(tc.createAuditorsBatches, (GI));
+        _check("createAuditorsBatches, 135 auditors", 134, _limitNeeded(address(this), address(tc), draw), 16_875_000);
+    }
+}
+
 /// @notice An example of smaller caps with which everything fits, with room to
 ///         spare, and the round still ends with a model.
 contract SmallerRoundGasPerTransactionTest is GasRound {
-    constructor() GasRound(60, 63) {}
+    constructor() GasRound(60, 75) {}
 
     /// forge-config: default.isolate = true
     function test_smaller_answered_01000() public {
         _round(
             1000,
             Play.EveryoneAnswers,
-            [uint256(8_515_625), 92_284, 4_871_093, 9_000_000, 3_441_406, 209_820, 1_470_703]
+            [uint256(8_515_625), 92_284, 4_871_093, 9_085_937, 3_441_406, 209_820, 1_605_468]
         );
         (,, bool finalized, bytes32 model) = tc.getTier2Batch(GI, 0);
         assertTrue(finalized && model != 0, "the round ended without a model");
