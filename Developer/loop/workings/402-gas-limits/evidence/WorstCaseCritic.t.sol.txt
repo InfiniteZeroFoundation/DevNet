@@ -1,0 +1,251 @@
+// SPDX-License-Identifier: UNLICENSED
+pragma solidity ^0.8.28;
+import {console, stdStorage, StdStorage} from "forge-std/Test.sol";
+import {GasRound} from "./GasPerTransaction.t.sol";
+import {DINTaskCoordinator} from "../src/DINTaskCoordinator.sol";
+
+contract Cell { uint256 public x; function set(uint256 v) external { x = v; } }
+
+contract GasBeat is GasRound {
+    using stdStorage for StdStorage;
+    address fourth = makeAddr("fourth model");
+
+    // earlier jail (by another model), served and reactivated; then five misses in other models
+    function _pastX(address who) internal {
+        vm.resetGasMetering();
+        for (uint256 k; k < 3; k++) { vm.prank(secondModel); stake.slashPartial(who, 3 ether, "x", 1); }
+    }
+    function _pastX2(address who) internal {
+        vm.resetGasMetering();
+        vm.prank(who); stake.reactivate();
+        for (uint256 k; k < 5; k++) {
+            vm.prank(k < 2 ? secondModel : k < 4 ? thirdModel : fourth);
+            stake.slashPartial(who, 3 ether, "x", 5);
+        }
+        assertEq(stake.slashableStakeOf(who), 69 ether);
+        assertTrue(stake.isValidatorActive(who));
+    }
+    function _pastOld(address who, address here) internal {
+        vm.resetGasMetering();
+        for (uint256 k; k < 5; k++) {
+            vm.prank(k < 2 ? here : k < 4 ? secondModel : thirdModel);
+            stake.slashPartial(who, 3 ether, "x", GI);
+        }
+    }
+
+    function _pasts(uint256 past) internal {
+        if (past == 1) for (uint256 i; i < VALIDATORS; i++) { _pastOld(auds[i], address(ta)); _pastOld(aggs[i], address(tc)); }
+        if (past == 2) {
+            platform.addSlasherContract(fourth);
+            for (uint256 i; i < VALIDATORS; i++) { _pastX(auds[i]); _pastX(aggs[i]); }
+            vm.warp(vm.getBlockTimestamp() + 7 days);
+            for (uint256 i; i < VALIDATORS; i++) { _pastX2(auds[i]); _pastX2(aggs[i]); }
+        }
+    }
+
+    // owner of the platform made punishing milder: 12 misses in 30 days instead of 6 in 7
+    function _pasts3() internal {
+        stake.setS5GlobalParams(30 days, 12);
+        for (uint256 j; j < 6; j++) {
+            address m = address(uint160(0x999900 + j));
+            platform.addSlasherContract(m);
+            for (uint256 i; i < VALIDATORS; i++) {
+                vm.resetGasMetering();
+                vm.startPrank(m);
+                stake.slashPartial(auds[i], 1 ether, "x", 1);
+                if (j < 5) stake.slashPartial(auds[i], 1 ether, "x", 2);
+                vm.stopPrank();
+            }
+        }
+    }
+
+    // K of the five earlier misses are more than 7 days old, at different moments
+    function _pasts4(uint256 old) internal {
+        for (uint256 k; k < 5; k++) {
+            if (k == old) vm.warp(vm.getBlockTimestamp() + 3.5 days);
+            vm.warp(vm.getBlockTimestamp() + 60);
+            address[2] memory m = [address(ta), address(tc)];
+            for (uint256 i; i < VALIDATORS; i++) for (uint256 w; w < 2; w++) {
+                vm.resetGasMetering();
+                vm.prank(k < 2 ? m[w] : k < 4 ? secondModel : thirdModel);
+                stake.slashPartial(w == 0 ? auds[i] : aggs[i], 3 ether, "x", 1);
+            }
+        }
+        vm.warp(vm.getBlockTimestamp() + (old == 5 ? 7 days : 3.5 days));
+        vm.warp(vm.getBlockTimestamp() + 60);
+    }
+
+    function _toSlash(uint256 n, bool audMiss) internal {
+        _registerAndSubmit(n);
+        tc.createAuditorsBatches(GI);
+        _assignTestData();
+        tc.setTestDataAssignedFlag(GI, true);
+        tc.startLMsubmissionsEvaluation(GI);
+        _score(false, audMiss);
+        tc.closeLMsubmissionsEvaluation(GI);
+        _nextSeed(); tc.lockAggSeed(GI);
+        tc.autoCreateTier1AndTier2(GI);
+        tc.startT1Aggregation(GI);
+        _aggregate(false, audMiss ? 3 : 2, false);
+        tc.finalizeT1Aggregation(GI);
+        tc.startT2Aggregation(GI);
+        _aggregate(true, audMiss ? 3 : 2, false);
+        tc.finalizeT2Aggregation(GI);
+    }
+    function _leave(address[] storage who) internal {
+        for (uint256 i; i < who.length; i++) {
+            vm.resetGasMetering();
+            uint256 a = stake.getStake(who[i]) - 1 ether;
+            vm.prank(who[i]); stake.unstake(a);
+        }
+    }
+    function _p(string memory s, uint256 v) internal pure { console.log(string.concat(s, " | ", vm.toString(v), v > CAP ? " | NO FIT" : " | fits")); }
+
+    /// forge-config: default.isolate = true
+    function test_slash() public {
+        uint256 n = vm.envUint("N"); uint256 past = vm.envUint("PAST"); bool aud = vm.envOr("AUD", true);
+        _pasts(past); if (past == 3) _pasts3(); if (past == 4) _pasts4(vm.envUint("OLD"));
+        _toSlash(n, aud);
+        bytes memory d = aud ? abi.encodeCall(tc.slashAuditors, (GI)) : abi.encodeCall(tc.slashAggregators, (GI));
+        if (!aud) tc.slashAuditors(GI);
+        address me = address(this);
+        _p("plain", _limitNeeded(me, address(tc), d));
+        if (aud) { ta.setS3SlashingEnabled(true); _p("S3 on", _limitNeeded(me, address(tc), d)); ta.setS3SlashingEnabled(false); }
+        _leave(aud ? auds : aggs);
+        _p("unstaked", _limitNeeded(me, address(tc), d));
+        if (aud) { ta.setS3SlashingEnabled(true); _p("S3 on + unstaked", _limitNeeded(me, address(tc), d)); }
+        uint256 s = vm.snapshotState();
+        _take(d);
+        uint256 punished; uint256 jailed;
+        for (uint256 i; i < VALIDATORS; i++) {
+            address who = aud ? auds[i] : aggs[i];
+            uint256 st = stake.slashableStakeOf(who);
+            uint256 was = past == 0 ? 100 ether : past == 1 || past == 4 ? 85 ether : past == 2 ? 69 ether : 89 ether;
+            if (st < was) punished++;
+            (,,, uint64 j,) = stake.validators(who);
+            if (j > vm.getBlockTimestamp()) jailed++;
+        }
+        console.log("punished, jailed now", punished, jailed);
+        vm.revertToState(s);
+        if (vm.envOr("NOTREAS", false)) {
+            stdstore.target(address(stake)).sig("slashTreasury()").checked_write(address(0));
+            _p("no treasury", _limitNeeded(me, address(tc), d));
+        }
+    }
+
+    /// forge-config: default.isolate = true
+    function test_measuring() public {
+        Cell c = new Cell();
+        address me = address(this);
+        _p("0->1", _limitNeeded(me, address(c), abi.encodeCall(c.set, (1))));
+        c.set(1);
+        console.log("used 1st", vm.lastCallGas().gasTotalUsed);
+        _p("1->2 (next tx)", _limitNeeded(me, address(c), abi.encodeCall(c.set, (2))));
+        _p("1->0 (next tx)", _limitNeeded(me, address(c), abi.encodeCall(c.set, (0))));
+        _p("1->1 (next tx)", _limitNeeded(me, address(c), abi.encodeCall(c.set, (1))));
+        c.set(0);
+        console.log("used/refund 1->0", vm.lastCallGas().gasTotalUsed, uint256(int256(vm.lastCallGas().gasRefunded)));
+        _p("0->1 again", _limitNeeded(me, address(c), abi.encodeCall(c.set, (1))));
+    }
+
+    /// forge-config: default.isolate = true
+    function test_reveal() public {
+        _registerAndSubmit(9);
+        tc.createAuditorsBatches(GI);
+        uint256 batches = ta.AuditorsBatchCount(GI);
+        bytes[] memory none = new bytes[](3);
+        ta.assignAuditTestDataset(GI, 0, "", none, bytes32(uint256(1)));
+        for (uint256 b = 1; b < batches; b++) { (bool ok,) = address(ta).call(_testData(b)); assertTrue(ok); }
+        tc.setTestDataAssignedFlag(GI, true);
+        tc.startLMsubmissionsEvaluation(GI);
+        (, address[] memory seats, uint256[] memory m,) = ta.getAuditorsBatch(GI, 0);
+        bool[3] memory votes = [true, false, true];
+        for (uint256 k; k < 3; k++) {
+            vm.prank(seats[k]);
+            ta.commitAuditScore(GI, 0, m[0], keccak256(abi.encode(uint256(99 - k), votes[k], SALT, seats[k], GI, uint256(0), m[0])));
+        }
+        tc.startLMsubmissionsEvaluationReveal(GI);
+        for (uint256 k; k < 3; k++) {
+            bytes memory r = abi.encodeCall(ta.revealAuditScore, (GI, 0, m[0], 99 - k, votes[k], SALT));
+            _p("reveal", _limitNeeded(seats[k], address(ta), r));
+            vm.prank(seats[k]);
+            ta.revealAuditScore(GI, 0, m[0], 99 - k, votes[k], SALT);
+        }
+        // reassignAuditTestDataset after an upheld (expired) dispute
+        uint256 bond = ta.disputeBondAmount();
+        token.transfer(seats[0], bond);
+        vm.startPrank(seats[0]); token.approve(address(ta), type(uint256).max); ta.openTestDataDispute(GI, 0); vm.stopPrank();
+        vm.roll(vm.getBlockNumber() + ta.disputeWindowBlocks() + 1);
+        ta.closeExpiredDispute(GI, 0);
+        bytes memory t = _testData(0);
+        bytes4 sel = ta.reassignAuditTestDataset.selector;
+        assembly { mstore(add(t, 32), or(and(mload(add(t, 32)), not(shl(224, 0xffffffff))), sel)) }
+        _p("reassignAuditTestDataset", _limitNeeded(address(this), address(ta), t));
+    }
+
+    /// forge-config: default.isolate = true
+    function test_drawAgg() public {
+        // all three: everyone stays / spare people left, for both draws
+        uint256 n = vm.envUint("N");
+        _registerAndSubmit(n);
+        bytes memory d = abi.encodeCall(tc.createAuditorsBatches, (GI));
+        uint256 b = _batchesFor(n);
+        uint256 s = vm.snapshotState();
+        _p("audit draw, all stay", _limitNeeded(address(this), address(tc), d));
+        for (uint256 i; i < VALIDATORS - 3 * b; i++) { vm.prank(auds[i]); stake.unstake(100 ether); }
+        _p("audit draw, first ones left", _limitNeeded(address(this), address(tc), d));
+        vm.revertToState(s);
+        // adversarial: seat holders leave, and the last ones of the shuffled reserve stay
+        address[] memory a = ta.getDINtaskAuditors(GI);
+        bytes32 seed = keccak256(abi.encodePacked(tc.auditSeed(GI), "AUD_ADDR"));
+        for (uint256 i = a.length - 1; i > 0; i--) {
+            uint256 j = uint256(keccak256(abi.encodePacked(seed, i, a.length))) % (i + 1);
+            (a[i], a[j]) = (a[j], a[i]);
+        }
+        for (uint256 i; i < VALIDATORS - 3 * b; i++) { vm.prank(a[i]); stake.unstake(100 ether); }
+        _p("audit draw, seat holders left, tail stays", _limitNeeded(address(this), address(tc), d));
+        vm.revertToState(s);
+        tc.createAuditorsBatches(GI);
+        _assignTestData();
+        tc.setTestDataAssignedFlag(GI, true);
+        tc.startLMsubmissionsEvaluation(GI);
+        _score(false, false);
+        tc.closeLMsubmissionsEvaluation(GI);
+        _nextSeed(); tc.lockAggSeed(GI);
+        d = abi.encodeCall(tc.autoCreateTier1AndTier2, (GI));
+        _p("agg draw, all stay", _limitNeeded(address(this), address(tc), d));
+        for (uint256 i; i < VALIDATORS - 3 * b - (b < VALIDATORS / 3 ? 3 : 0); i++) { vm.prank(aggs[i]); stake.unstake(100 ether); }
+        _p("agg draw, spare left", _limitNeeded(address(this), address(tc), d));
+    }
+
+    /// forge-config: default.isolate = true
+    function test_wayOut() public {
+        uint256 n = vm.envUint("N");
+        _pasts(vm.envUint("PAST"));
+        _toSlash(n, true);
+        ta.setS3SlashingEnabled(true);
+        _leave(auds);
+        bytes memory d = abi.encodeCall(tc.slashAuditors, (GI));
+        _p("stuck", _limitNeeded(address(this), address(tc), d));
+        uint256 s = vm.snapshotState();
+        ta.setS3SlashingEnabled(false);
+        _p("model owner turns S3 off", _limitNeeded(address(this), address(tc), d));
+        vm.revertToState(s);
+        vm.warp(vm.getBlockTimestamp() + 8 days);
+        _p("everyone waits 8 days", _limitNeeded(address(this), address(tc), d));
+        vm.revertToState(s);
+        stake.setS5GlobalParams(0, 0);
+        _p("platform owner turns global S5 off", _limitNeeded(address(this), address(tc), d));
+    }
+    /// forge-config: default.isolate = true
+    function test_wayOutDraw() public {
+        uint256 n = vm.envUint("N"); uint256 leave = vm.envUint("LEAVE");
+        _registerAndSubmit(n);
+        bytes memory d = abi.encodeCall(tc.createAuditorsBatches, (GI));
+        _p("draw, all stay", _limitNeeded(address(this), address(tc), d));
+        for (uint256 i; i < leave; i++) { vm.prank(auds[i]); stake.unstake(100 ether); }
+        _p("draw, after leaving", _limitNeeded(address(this), address(tc), d));
+        _take(d);
+        _p("batches", ta.AuditorsBatchCount(GI));
+    }
+}

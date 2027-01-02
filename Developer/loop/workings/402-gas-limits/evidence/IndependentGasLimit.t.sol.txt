@@ -1,0 +1,433 @@
+// SPDX-License-Identifier: UNLICENSED
+pragma solidity ^0.8.28;
+
+import {Test, console, Vm} from "forge-std/Test.sol";
+import {TransparentUpgradeableProxy} from
+    "@openzeppelin/contracts/proxy/transparent/TransparentUpgradeableProxy.sol";
+import {DinToken} from "../src/DinToken.sol";
+import {DinCoordinator} from "../src/DinCoordinator.sol";
+import {DinValidatorStake} from "../src/DinValidatorStake.sol";
+import {DinTreasury} from "../src/DinTreasury.sol";
+import {DINTaskCoordinator} from "../src/DINTaskCoordinator.sol";
+import {DINTaskAuditor} from "../src/DINTaskAuditor.sol";
+import {EnabledModelRegistry} from "./utils/EnabledModelRegistry.sol";
+import {auditCommitHash} from "./utils/AuditCommitHash.sol";
+
+contract GasProbe {
+    uint256 public slot1 = 7;
+    function left(uint256) external view returns (uint256 g) { g = gasleft(); }
+    function read() external view returns (uint256 g) { uint256 a = gasleft(); uint256 x = slot1; g = a - gasleft() + (x - x); }
+}
+
+/// Smallest transaction gas limit, found by exact bisection. Run with --isolate and a huge --gas-limit.
+contract IndependentGasLimitTest is Test {
+    DinToken token; DinCoordinator coord; DinValidatorStake stake; DinTreasury treasury;
+    DINTaskCoordinator tc; DINTaskAuditor ta;
+    address[] aggs; address[] auds;
+    address otherA = address(0xA11CE1); address otherB = address(0xA11CE2);
+    uint256 constant GI = 1;
+    bytes32 constant SALT = bytes32(uint256(0xBEEF));
+    uint256 constant CAP = 16_777_216;
+    uint256 constant TOP = 1 << 28;
+
+    enum Votes { AllYes, OneYes, SkipLast }
+
+    function _proxy(address impl, bytes memory init) internal returns (address) {
+        return address(new TransparentUpgradeableProxy(impl, address(0xAD317), init));
+    }
+
+    function setUp() public {
+        vm.warp(1_760_000_000); vm.roll(1000);
+        treasury = DinTreasury(payable(_proxy(address(new DinTreasury()), abi.encodeCall(DinTreasury.initialize, ()))));
+        token = DinToken(_proxy(address(new DinToken()), abi.encodeCall(DinToken.initialize, ())));
+        coord = DinCoordinator(payable(_proxy(address(new DinCoordinator()), abi.encodeCall(DinCoordinator.initialize, (address(token))))));
+        token.setCoordinator(address(coord));
+        stake = DinValidatorStake(_proxy(address(new DinValidatorStake()), abi.encodeCall(DinValidatorStake.initialize, (address(token), address(coord)))));
+        coord.updateValidatorStakeContract(address(stake));
+        stake.setSlashTreasury(address(treasury));
+        tc = new DINTaskCoordinator(address(stake), 1);
+        ta = new DINTaskAuditor(address(stake), address(tc), 1, address(new EnabledModelRegistry()));
+        tc.setDINTaskAuditorContract(address(ta));
+        vm.startPrank(address(coord));
+        stake.addSlasherContract(address(tc)); stake.addSlasherContract(address(ta));
+        stake.addSlasherContract(otherA); stake.addSlasherContract(otherB);
+        vm.stopPrank();
+        tc.setDINTaskCoordinatorAsSlasher(); tc.setDINTaskAuditorAsSlasher();
+        tc.setGenesisModelIpfsHash("genesis");
+        ta.setDinToken(address(token));
+        vm.deal(address(this), 10 ether);
+        coord.depositAndMint{value: 1 ether}();
+        token.approve(address(ta), type(uint256).max);
+        ta.depositRewards(GI, 1 ether);
+    }
+
+    // ---------------------------------------------------------------- measuring
+
+    function _try(bytes memory data, uint256 limit) internal returns (bool ok) {
+        // isolation turns this call into a transaction whose limit is the call gas + 21000 (test_calibration)
+        (ok,) = address(tc).call{gas: limit - 21_000}(data);
+    }
+
+    /// Leaves the state as after one successful call at the returned limit. Logs of that call are recorded.
+    function _measure(string memory what, uint256 n, bytes memory data) internal returns (uint256 hi) {
+        uint256 id = vm.snapshotState();
+        require(_try(data, TOP), "fails even at TOP");
+        uint256 used = vm.lastCallGas().gasTotalUsed;
+        uint256 lo = 21_000; hi = TOP;
+        while (hi - lo > 1) {
+            vm.revertToState(id);
+            uint256 mid = (lo + hi) / 2;
+            if (_try(data, mid)) hi = mid; else lo = mid;
+        }
+        vm.revertToState(id);
+        vm.recordLogs();
+        require(_try(data, hi), "not reproducible");
+        console.log(string.concat("RESULT ", what, " N=", vm.toString(n), " limit=", vm.toString(hi), " used=", vm.toString(used)));
+    }
+
+    function _count(Vm.Log[] memory logs, bytes32 topic) internal pure returns (uint256 c) {
+        for (uint256 i; i < logs.length; i++) if (logs[i].topics[0] == topic) c++;
+    }
+
+    /// slashes, escalations, and the penalised-by-task-contract count from the recorded logs
+    function _reportSlashes(uint256 expected, uint256 expectedEsc) internal {
+        Vm.Log[] memory l = vm.getRecordedLogs();
+        uint256 s = _count(l, keccak256("ValidatorSlashed(address,uint256,bytes32,address)"));
+        uint256 e = _count(l, keccak256("ValidatorEscalatedS5(address,uint256,uint256,address)"));
+        uint256 j = _count(l, keccak256("ValidatorJailed(address,uint64,bytes32,address)"));
+        console.log("   slashed / escalated / jailed", s, e, j);
+        assertEq(s, expected); assertEq(e, expectedEsc); assertEq(j, expectedEsc);
+    }
+
+    // ---------------------------------------------------------------- round steps
+
+    function _person(string memory tag, uint256 i, uint256 amount, address own) internal returns (address p) {
+        p = address(uint160(uint256(keccak256(abi.encode(tag, i)))));
+        vm.deal(p, 1 ether);
+        vm.startPrank(p);
+        coord.depositAndMint{value: 0.5 ether}();
+        token.approve(address(stake), type(uint256).max);
+        stake.stake(amount);
+        stake.registerEncryptionKey(abi.encode(p));
+        vm.stopPrank();
+        if (own != address(0)) {
+            _past(p, own); _past(p, otherA); _past(p, own); _past(p, otherB); _past(p, otherA);
+            assertEq(stake.getPartialSlashGIs(p, own).length, 2);
+            assertEq(stake.getPartialSlashGIs(p, otherA).length, 2);
+            assertEq(stake.getPartialSlashGIs(p, otherB).length, 1);
+            assertEq(stake.getPartialSlashTimes(p).length, 5);
+            assertEq(stake.getStake(p), amount - 15e18);
+            assertTrue(stake.isValidatorActive(p));
+        }
+    }
+
+    function _past(address p, address slasher) internal {
+        vm.prank(slasher); stake.slashPartial(p, 3e18, "PAST", 1);
+    }
+
+    /// round up to the locked audit seed
+    function _toSeed(uint256 n, uint256 audStake, address audPast, uint256 aggStake, address aggPast) internal {
+        for (uint256 i; i < 300; i++) {
+            aggs.push(_person("agg", i, aggStake, aggPast));
+            auds.push(_person("aud", i, audStake, audPast));
+        }
+        tc.startGI(GI);
+        tc.startDINaggregatorsRegistration(GI);
+        for (uint256 i; i < 300; i++) { vm.prank(aggs[i]); tc.registerDINaggregator(GI); }
+        tc.closeDINaggregatorsRegistration(GI);
+        tc.startDINauditorsRegistration(GI);
+        for (uint256 i; i < 300; i++) { vm.prank(auds[i]); ta.registerDINAuditor(GI); }
+        tc.closeDINauditorsRegistration(GI);
+        tc.startLMsubmissions(GI);
+        for (uint256 i; i < n; i++) {
+            vm.prank(address(uint160(uint256(keccak256(abi.encode("client", i))))));
+            ta.submitLocalModel(keccak256(abi.encode("model", i)), GI);
+        }
+        tc.closeLMsubmissions(GI);
+        vm.roll(vm.getBlockNumber() + 10);
+        tc.lockAuditSeed(GI);
+        assertEq(ta.getClientModels(GI).length, n);
+        assertEq(ta.getDINtaskAuditors(GI).length, 300);
+        assertEq(tc.getDINtaskAggregators(GI).length, 300);
+    }
+
+    function _testData() internal {
+        uint256 c = ta.AuditorsBatchCount(GI);
+        for (uint256 b; b < c; b++) ta.assignAuditTestDataset(GI, b, hex"01", new bytes[](3), keccak256(abi.encode(b)));
+    }
+
+    function _score(uint256 a, Votes v) internal pure returns (uint256 s, bool yes) {
+        if (v == Votes.OneYes) return (90 - 15 * a, a == 0); // 90, 75, 60: highest first
+        return (90 - 15 * a, true);
+    }
+
+    /// from batches created (test data flag set) to just before closeLMsubmissionsEvaluation
+    function _votes(Votes v) internal {
+        tc.startLMsubmissionsEvaluation(GI);
+        uint256 c = ta.AuditorsBatchCount(GI);
+        for (uint256 pass; pass < 2; pass++) {
+            if (pass == 1) tc.startLMsubmissionsEvaluationReveal(GI);
+            for (uint256 b; b < c; b++) {
+                (, address[] memory au, uint256[] memory mo,) = ta.getAuditorsBatch(GI, b);
+                uint256 upto = mo.length - ((v == Votes.SkipLast && pass == 1) ? 1 : 0);
+                for (uint256 a; a < 3; a++) for (uint256 m; m < upto; m++) {
+                    (uint256 s, bool yes) = _score(a, v);
+                    vm.prank(au[a]);
+                    if (pass == 0) ta.commitAuditScore(GI, b, mo[m], auditCommitHash(s, yes, SALT, au[a], GI, b, mo[m]));
+                    else ta.revealAuditScore(GI, b, mo[m], s, yes, SALT);
+                }
+            }
+        }
+    }
+
+    function _toTiers() internal {
+        vm.roll(vm.getBlockNumber() + 10);
+        tc.lockAggSeed(GI);
+    }
+
+    function _cid(uint256 a, bool different) internal pure returns (bytes32) {
+        return different ? keccak256(abi.encode("cid", a)) : keccak256("cid");
+    }
+
+    function _t1(uint256 who, bool different) internal {
+        tc.startT1Aggregation(GI);
+        uint256 c = tc.tier1BatchCount(GI);
+        for (uint256 pass; pass < 2; pass++) {
+            if (pass == 1) tc.startT1AggregationReveal(GI);
+            for (uint256 b; b < c; b++) {
+                (, address[] memory ag,,,) = tc.getTier1Batch(GI, b);
+                for (uint256 a; a < who; a++) {
+                    bytes32 cid = _cid(a, different);
+                    vm.prank(ag[a]);
+                    if (pass == 0) tc.commitT1Aggregation(GI, b, keccak256(abi.encode(cid, SALT, ag[a], GI, DINTaskCoordinator.TierKind.Tier1, b)));
+                    else tc.revealT1Aggregation(GI, b, cid, SALT);
+                }
+            }
+        }
+    }
+
+    function _hasT2() internal view returns (bool ok) {
+        (ok,) = address(tc).staticcall(abi.encodeCall(tc.getTier2Batch, (GI, 0)));
+    }
+
+    function _t2(uint256 who, bool different) internal {
+        tc.startT2Aggregation(GI);
+        address[] memory ag; bool has = _hasT2();
+        if (has) (, ag,,) = tc.getTier2Batch(GI, 0);
+        for (uint256 pass; pass < 2; pass++) {
+            if (pass == 1) tc.startT2AggregationReveal(GI);
+            if (has) for (uint256 a; a < who; a++) {
+                bytes32 cid = _cid(a, different);
+                vm.prank(ag[a]);
+                if (pass == 0) tc.commitT2Aggregation(GI, 0, keccak256(abi.encode(cid, SALT, ag[a], GI, DINTaskCoordinator.TierKind.Tier2, uint256(0))));
+                else tc.revealT2Aggregation(GI, 0, cid, SALT);
+            }
+        }
+        tc.finalizeT2Aggregation(GI);
+    }
+
+    function _batches() internal view {
+        console.log("   audit batches / T1 batches / has T2", ta.AuditorsBatchCount(GI), tc.tier1BatchCount(GI), _hasT2());
+    }
+
+    function _leaveFive(address p) internal {
+        uint256 s = stake.getStake(p);
+        vm.prank(p); stake.unstake(s - 5e18);
+        assertEq(stake.getStake(p), 5e18);
+        assertEq(stake.slashableStakeOf(p), s);
+    }
+
+    // ---------------------------------------------------------------- calibration
+
+    function test_calibration() public {
+        GasProbe p = new GasProbe();
+        (, bytes memory r) = address(p).call{gas: 1_000_000}(abi.encodeCall(p.left, (type(uint256).max)));
+        // calldata 36 non-zero bytes = 576 gas
+        console.log("gasleft at entry (call gas 1,000,000, 576 calldata gas):", abi.decode(r, (uint256)));
+        console.log("first sload cost (cold=2100+)", p.read());
+        console.log("same again in the next tx", p.read());
+    }
+
+    // ---------------------------------------------------------------- 1
+
+    function _create() internal view returns (bytes memory) { return abi.encodeCall(tc.createAuditorsBatches, (GI)); }
+
+    /// mode 0: the people not drawn leave. 1: the last-registered leave. 2: as many drawn people as possible leave.
+    function _measureCreateUnneededGone(uint256 n, uint256 mode) internal returns (uint256 lim) {
+        uint256 id = vm.snapshotState();
+        tc.createAuditorsBatches(GI);
+        uint256 seats = ta.AuditorsBatchCount(GI) * 3;
+        address[] memory drawn = new address[](seats);
+        for (uint256 b; b < seats / 3; b++) {
+            (, address[] memory au,,) = ta.getAuditorsBatch(GI, b);
+            for (uint256 a; a < 3; a++) drawn[b * 3 + a] = au[a];
+        }
+        vm.revertToState(id);
+        bool[] memory leaves = new bool[](300);
+        uint256 toLeave = 300 - seats; uint256 left;
+        for (uint256 round; round < 2 && left < toLeave; round++) {
+            for (uint256 k; k < 300 && left < toLeave; k++) {
+                uint256 i = 299 - k;
+                if (leaves[i]) continue;
+                bool isDrawn;
+                for (uint256 d; d < seats; d++) if (drawn[d] == auds[i]) { isDrawn = true; break; }
+                if (mode == 1 || round == 1 || (mode == 0 ? !isDrawn : isDrawn)) { leaves[i] = true; left++; }
+            }
+        }
+        uint256 active;
+        for (uint256 i; i < 300; i++) {
+            if (leaves[i]) { vm.prank(auds[i]); stake.unstake(10e18); }
+            if (stake.isValidatorActive(auds[i])) active++;
+        }
+        assertEq(active, seats);
+        lim = _measure(string.concat("1 createAuditorsBatches, leave-mode ", vm.toString(mode)), n, _create());
+        assertEq(ta.AuditorsBatchCount(GI) * 3, seats);
+        console.log("   active auditors / batches", active, seats / 3);
+        vm.revertToState(id);
+    }
+
+    function test_1_N100() public {
+        _toSeed(100, 10e18, address(0), 10e18, address(0));
+        for (uint256 m; m < 3; m++) _measureCreateUnneededGone(100, m);
+        _measure("1 createAuditorsBatches, nobody left", 100, _create());
+    }
+
+    function _largest1(uint256 from, uint256 to) internal {
+        uint256 id = vm.snapshotState();
+        for (uint256 n = from; n <= to; n++) {
+            _toSeed(n, 10e18, address(0), 10e18, address(0));
+            for (uint256 m; m < 3; m++) {
+                uint256 lim = _measureCreateUnneededGone(n, m);
+                console.log(lim <= CAP ? "   FITS" : "   TOO BIG");
+            }
+            vm.revertToState(id);
+        }
+    }
+
+    function test_largest1() public { _largest1(vm.envOr("FROM", uint256(50)), vm.envOr("TO", uint256(50))); }
+
+    // ---------------------------------------------------------------- 1 2 4 5 6
+
+    function _happy(uint256 n) internal {
+        _toSeed(n, 10e18, address(0), 10e18, address(0));
+        if (n == 100) tc.createAuditorsBatches(GI);
+        else _measure("1 createAuditorsBatches", n, _create());
+        _testData();
+        _measure("2 setTestDataAssignedFlag", n, abi.encodeCall(tc.setTestDataAssignedFlag, (GI, true)));
+        _votes(Votes.AllYes);
+        tc.closeLMsubmissionsEvaluation(GI);
+        uint256 approved = ta.approvedModelIndexes(GI).length;
+        console.log("   approved updates", approved);
+        assertEq(approved, n == 100 ? 99 : 300);
+        _toTiers();
+        _measure("4 autoCreateTier1AndTier2", n, abi.encodeCall(tc.autoCreateTier1AndTier2, (GI)));
+        _batches();
+        _t1(3, true);
+        _measure("5 finalizeT1Aggregation", n, abi.encodeCall(tc.finalizeT1Aggregation, (GI)));
+        assertEq(tc.totalAggregatorWeight(GI), tc.tier1BatchCount(GI) * 3);
+        _t2(3, false);
+        tc.slashAuditors(GI); tc.slashAggregators(GI); tc.endGI(GI);
+        assertEq(stake.activeRegistrationCount(aggs[0]), 1);
+        _measure("6 releaseGIRegistrationSlots", n, abi.encodeCall(tc.releaseGIRegistrationSlots, (GI)));
+        for (uint256 i; i < 300; i++) {
+            assertEq(stake.activeRegistrationCount(aggs[i]), 0);
+            assertEq(stake.activeRegistrationCount(auds[i]), 0);
+        }
+    }
+
+    function test_happy_N100() public { _happy(100); }
+    function test_happy_N500() public { _happy(500); }
+    function test_happy_N2000() public { _happy(2000); }
+
+    // ---------------------------------------------------------------- 3
+
+    function _three(uint256 n) internal {
+        _toSeed(n, 10e18, address(0), 10e18, address(0));
+        tc.createAuditorsBatches(GI); _testData(); tc.setTestDataAssignedFlag(GI, true);
+        _votes(Votes.OneYes);
+        _measure("3 closeLMsubmissionsEvaluation", n, abi.encodeCall(tc.closeLMsubmissionsEvaluation, (GI)));
+        Vm.Log[] memory l = vm.getRecordedLogs();
+        uint256 scored = _count(l, keccak256("AuditorScoreDeviation(uint256,uint256,uint256,address,uint256,uint256,uint256,bool)"));
+        uint256 elig = _count(l, keccak256("EligibilityFinalized(uint256,uint256,uint256,bool,uint256)"));
+        console.log("   score events / eligibility events / approved", scored, elig, ta.approvedModelIndexes(GI).length);
+        assertEq(scored, n == 100 ? 297 * 1 : 900);
+        assertEq(elig * 3, scored);
+        assertEq(ta.approvedModelIndexes(GI).length, 0);
+    }
+
+    function test_3_N100() public { _three(100); }
+    function test_3_N500() public { _three(500); }
+    function test_3_N2000() public { _three(2000); }
+
+    // ---------------------------------------------------------------- 7 8
+
+    function _slashAud(uint256 n, bool withPast, uint256 extra) internal returns (uint256 lim) {
+        _toSeed(n, withPast ? 25e18 + extra : 10e18, withPast ? address(ta) : address(0), 10e18, address(0));
+        if (withPast) ta.setS3SlashingEnabled(true);
+        tc.createAuditorsBatches(GI); _testData(); tc.setTestDataAssignedFlag(GI, true);
+        _votes(Votes.SkipLast);
+        tc.closeLMsubmissionsEvaluation(GI);
+        _toTiers();
+        tc.autoCreateTier1AndTier2(GI);
+        _t1(3, false); tc.finalizeT1Aggregation(GI);
+        _t2(3, false);
+        uint256 c = ta.AuditorsBatchCount(GI);
+        if (withPast) for (uint256 b; b < c; b++) {
+            (, address[] memory au,,) = ta.getAuditorsBatch(GI, b);
+            for (uint256 a; a < 3; a++) _leaveFive(au[a]);
+        }
+        lim = _measure(withPast ? "8 slashAuditors with past" : "7 slashAuditors", n, abi.encodeCall(tc.slashAuditors, (GI)));
+        _batches();
+        _reportSlashes(c * 3, withPast ? c * 3 : 0);
+        (, address[] memory au0,,) = ta.getAuditorsBatch(GI, 0);
+        assertEq(stake.slashableStakeOf(au0[0]), withPast ? extra : 7e18);
+    }
+
+    function test_7_N100() public { _slashAud(100, false, 0); }
+    function test_7_N500() public { _slashAud(500, false, 0); }
+    function test_8_N100() public { _slashAud(100, true, 0); }
+    function test_8_N500() public { _slashAud(500, true, 0); }
+    function test_8_N100_morePending() public { _slashAud(100, true, 20e18); }
+
+    function test_largest7() public { _largest78(false); }
+    function test_largest8() public { _largest78(true); }
+    function _largest78(bool past) internal {
+        uint256 id = vm.snapshotState();
+        for (uint256 n = vm.envOr("FROM", uint256(50)); n <= vm.envOr("TO", uint256(50)); n++) {
+            console.log(_slashAud(n, past, 0) <= CAP ? "   FITS" : "   TOO BIG");
+            vm.revertToState(id);
+        }
+    }
+
+    // ---------------------------------------------------------------- 9 10
+
+    function _slashAgg(uint256 n, bool withPast, uint256 extra) internal {
+        _toSeed(n, 10e18, address(0), withPast ? 25e18 + extra : 10e18, withPast ? address(tc) : address(0));
+        tc.createAuditorsBatches(GI); _testData(); tc.setTestDataAssignedFlag(GI, true);
+        _votes(Votes.AllYes);
+        tc.closeLMsubmissionsEvaluation(GI);
+        _toTiers();
+        tc.autoCreateTier1AndTier2(GI);
+        _t1(2, true); tc.finalizeT1Aggregation(GI);
+        _t2(2, true);
+        uint256 c = tc.tier1BatchCount(GI);
+        if (withPast) {
+            for (uint256 b; b < c; b++) {
+                (, address[] memory ag,,,) = tc.getTier1Batch(GI, b);
+                for (uint256 a; a < 3; a++) _leaveFive(ag[a]);
+            }
+            if (_hasT2()) { (, address[] memory ag,,) = tc.getTier2Batch(GI, 0); for (uint256 a; a < 3; a++) _leaveFive(ag[a]); }
+        }
+        tc.slashAuditors(GI);
+        _measure(withPast ? "10 slashAggregators with past" : "9 slashAggregators", n, abi.encodeCall(tc.slashAggregators, (GI)));
+        _batches();
+        uint256 all = c + (_hasT2() ? 1 : 0);
+        _reportSlashes(all * 2, withPast ? all : 0);
+    }
+
+    function test_9_N100() public { _slashAgg(100, false, 0); }
+    function test_9_N500() public { _slashAgg(500, false, 0); }
+    function test_10_N100() public { _slashAgg(100, true, 0); }
+    function test_10_N500() public { _slashAgg(500, true, 0); }
+    function test_10_N100_morePending() public { _slashAgg(100, true, 20e18); }
+}

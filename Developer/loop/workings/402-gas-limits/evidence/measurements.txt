@@ -1,0 +1,100 @@
+[PASS] test_135auditors_134updates() (gas: 16608189)
+  134 | createAuditorsBatches, 135 auditors | 16875000 | DOES NOT FIT
+Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 133.39ms (99.73ms CPU time)
+[PASS] test_smaller_aggregatorsWorst_01000() (gas: 5578781)
+  1000 | slashAggregators, worst | 4757812 | fits
+[PASS] test_smaller_answered_01000() (gas: 1049708)
+  1000 | createAuditorsBatches | 8515625 | fits
+  1000 | setTestDataAssignedFlag | 92284 | fits
+  1000 | closeLMsubmissionsEvaluation | 4871093 | fits
+  1000 | autoCreateTier1AndTier2 | 9085937 | fits
+  1000 | finalizeT1Aggregation | 3441406 | fits
+  1000 | finalizeT2Aggregation | 209820 | fits
+  1000 | releaseGIRegistrationSlots | 1605468 | fits
+[PASS] test_smaller_auditorsWorstCheckOn_01000() (gas: 21785652)
+  1000 | slashAuditors, worst, check on | 11687500 | fits
+Suite result: ok. 3 passed; 0 failed; 0 skipped; finished in 4.82s (4.81s CPU time)
+[PASS] test_aggregatorsFirstFault_00100() (gas: 22024472)
+  100 | slashAggregators, first time | 6250000 | fits
+[PASS] test_aggregatorsFirstFault_00500() (gas: 44663721)
+  500 | slashAggregators, first time | 18187500 | DOES NOT FIT
+[PASS] test_aggregatorsWorst_00100() (gas: 14822995)
+  100 | slashAggregators, worst | 7648437 | fits
+[PASS] test_aggregatorsWorst_00500() (gas: 37075392)
+  500 | slashAggregators, worst | 22328125 | DOES NOT FIT
+[PASS] test_answered_00100() (gas: 10929391)
+  100 | createAuditorsBatches | 14156250 | fits
+  100 | setTestDataAssignedFlag | 121982 | fits
+  100 | closeLMsubmissionsEvaluation | 8007812 | fits
+  100 | autoCreateTier1AndTier2 | 11781250 | fits
+  100 | finalizeT1Aggregation | 5640625 | fits
+  100 | finalizeT2Aggregation | 209820 | fits
+  100 | releaseGIRegistrationSlots | 6875000 | fits
+[PASS] test_answered_00500() (gas: 10933175)
+  500 | createAuditorsBatches | 37781250 | DOES NOT FIT
+  500 | setTestDataAssignedFlag | 274832 | fits
+  500 | closeLMsubmissionsEvaluation | 24171875 | DOES NOT FIT
+  500 | autoCreateTier1AndTier2 | 31156250 | DOES NOT FIT
+  500 | finalizeT1Aggregation | 16968750 | DOES NOT FIT
+  500 | releaseGIRegistrationSlots | 6875000 | fits
+[PASS] test_answered_01000() (gas: 10933177)
+  1000 | createAuditorsBatches | 38312500 | DOES NOT FIT
+  1000 | setTestDataAssignedFlag | 274832 | fits
+  1000 | closeLMsubmissionsEvaluation | 24171875 | DOES NOT FIT
+  1000 | autoCreateTier1AndTier2 | 32562500 | DOES NOT FIT
+  1000 | finalizeT1Aggregation | 16968750 | DOES NOT FIT
+  1000 | releaseGIRegistrationSlots | 6875000 | fits
+[PASS] test_answered_02000() (gas: 10933177)
+  2000 | createAuditorsBatches | 39468750 | DOES NOT FIT
+  2000 | setTestDataAssignedFlag | 274832 | fits
+  2000 | closeLMsubmissionsEvaluation | 24171875 | DOES NOT FIT
+  2000 | autoCreateTier1AndTier2 | 35375000 | DOES NOT FIT
+  2000 | finalizeT1Aggregation | 16968750 | DOES NOT FIT
+  2000 | releaseGIRegistrationSlots | 6875000 | fits
+[PASS] test_answered_10000() (gas: 10933177)
+  10000 | createAuditorsBatches | 52125000 | DOES NOT FIT
+  10000 | setTestDataAssignedFlag | 274832 | fits
+  10000 | closeLMsubmissionsEvaluation | 24171875 | DOES NOT FIT
+  10000 | autoCreateTier1AndTier2 | 57718750 | DOES NOT FIT
+  10000 | finalizeT1Aggregation | 16968750 | DOES NOT FIT
+  10000 | releaseGIRegistrationSlots | 6875000 | fits
+[SKIP] test_anySize() (gas: 0)
+[PASS] test_auditorsFirstMiss_00100() (gas: 37915561)
+  100 | slashAuditors, first time | 14117187 | fits
+[PASS] test_auditorsFirstMiss_00500() (gas: 93234266)
+  500 | slashAuditors, first time | 42531250 | DOES NOT FIT
+[PASS] test_auditorsWorstCheckOn_00100() (gas: 42297734)
+  100 | slashAuditors, worst, check on | 19218750 | DOES NOT FIT
+[PASS] test_auditorsWorstCheckOn_00500() (gas: 106624399)
+  500 | slashAuditors, worst, check on | 58000000 | DOES NOT FIT
+[PASS] test_auditorsWorst_00100() (gas: 40848889)
+  100 | slashAuditors, worst | 18281250 | DOES NOT FIT
+[PASS] test_auditorsWorst_00500() (gas: 102220396)
+  500 | slashAuditors, worst | 55187500 | DOES NOT FIT
+[PASS] test_disputesAndSingleBatches() (gas: 412240)
+  3 | assignAuditTestDataset | 498549 | fits
+  3 | reassignAuditTestDataset | 480384 | fits
+  3 | revealAuditScore | 199781 | fits
+  300 | resolveDispute | 2439453 | fits
+  3 | settleRecomputation | 228821 | fits
+  3 | expireDispute | 214600 | fits
+[PASS] test_drawFitsAgainWhenAuditorsLeave() (gas: 28733793)
+  500 | createAuditorsBatches, 200 auditors left | 14578125 | fits
+[PASS] test_largest_auditorsFirstMiss_00118() (gas: 43969065)
+  118 | slashAuditors, first time | 16656250 | fits
+[PASS] test_largest_auditorsFirstMiss_00119() (gas: 43625094)
+  119 | slashAuditors, first time | 17078125 | DOES NOT FIT
+[PASS] test_largest_auditorsWorstCheckOn_00085() (gas: 31108935)
+  85 | slashAuditors, worst, check on | 16328125 | fits
+[PASS] test_largest_auditorsWorstCheckOn_00086() (gas: 38391730)
+  86 | slashAuditors, worst, check on | 16875000 | DOES NOT FIT
+[PASS] test_largest_auditorsWorst_00091() (gas: 31573041)
+  91 | slashAuditors, worst | 16640625 | fits
+[PASS] test_largest_auditorsWorst_00092() (gas: 32212694)
+  92 | slashAuditors, worst | 17171875 | DOES NOT FIT
+[PASS] test_largest_drawingAuditBatches() (gas: 16642191)
+  124 | createAuditorsBatches, everyone there | 16656250 | fits
+  125 | createAuditorsBatches, everyone there | 16968750 | DOES NOT FIT
+  121 | createAuditorsBatches | 16609375 | fits
+  122 | createAuditorsBatches | 16906250 | DOES NOT FIT
+Suite result: ok. 24 passed; 0 failed; 1 skipped; finished in 137.97s (198.98s CPU time)

@@ -2,6 +2,21 @@
 
 Newest first. One entry per session.
 
+## 2 January 2027: gas for one transaction (#402, #78)
+
+- **Piece 2, status `proven`.** Branch `loop/402-gas-limits`, merged into `loop/testnet`. No contract changed. [Story and evidence](workings/402-gas-limits/story.md).
+- **Found:** with 300 auditors, a round can't give out the auditors' work from 125 updates on, with everyone honest and present. The contracts accept 10,000.
+- **Two rounds of checking** (7 sub-agents: 5 measurers and critics on Opus, and 2 that only read web pages. Fable wasn't needed because no contract changed).
+  - Round 1: a second agent measured the same things with its own test and agreed within 0.3%, once the setups matched. A critic found dearer penalty histories. The aims critic blocked, over an example that never makes a model.
+  - Round 2: nobody could beat the numbers. The aims critic doesn't block. Several sentences claimed too much.
+- **Fixed:** all of it. Nobody has read the page since the last fixes.
+- **Planted changes:** 11 of 11 noticed.
+- **Rules page:** #402 is now under Broken, with its own test.
+- **Checks:** CHECKS
+- **Raised on GitHub:** COMMENT
+- **Held for Abraham:** nothing new.
+- **Next session:** piece 3, a whole round on GitHub.
+
 ## 1 January 2027: the living test, second session (#154, #36)
 
 - **Piece 1, status `proven`.** Branch `loop/154-living-test`, merged into `loop/testnet`, with the newest `develop`. No contract changed. [Story and evidence](workings/154-living-test/story.md).

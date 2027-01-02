@@ -1,0 +1,28 @@
+# Plants one realistic change at a time in a scratch copy of the contracts, and
+# checks that the gas test notices. Run from foundry/ in a throwaway copy.
+import subprocess,re,sys,os
+A,C,V="src/DINTaskAuditor.sol","src/DINTaskCoordinator.sol","src/DinValidatorStake.sol"
+H=os.path.expanduser("~/loop-tools/")
+P=[
+("drawing audit batches: no mark for who audits what",A,"                isBatchModelIndex[_GI][b][modelIdx[mPtr + k]] = true;\n","","answered_00100"),
+("drawing audit batches: reads the list length from storage for each update",A,"for (uint i = 0; i < lmlist.length; i++) modelIdx[i] = i;","for (uint i = 0; i < lmlist.length; i++) modelIdx[i] = lmlist[i].client == address(0) ? 0 : i;","answered_00500"),
+("checking test data: stops after the first batch",A,"        for (uint256 b = 0; b < n; b++) {\n            if (testDataCommitments","        for (uint256 b = 0; b < 1; b++) {\n            if (testDataCommitments","answered_00100"),
+("closing the evaluation: no event for each score",A,"emit AuditorScoreDeviation(","if (deviation > 100) emit AuditorScoreDeviation(","answered_00100"),
+("drawing aggregation batches: no mark for who combines",C,"                isTier1Aggregator[_GI][b][agg1] = true;\n","","answered_00100"),
+("closing T1: nobody's work is counted for pay",C,"                    aggregatorWeight[_GI][aggregator]++;\n                    totalAggregatorWeight[_GI]++;\n                }\n            }\n\n            if (winningCID == bytes32(0)) revert TC_NoSubmissions();\n            if (submissionCount < T1_AGGREGATORS_PER_BATCH / 2 + 1)\n                revert TC_InsufficientSubmissions();\n            b.finalized = true;\n            b.finalCID = winningCID;\n            tier1","                }\n            }\n\n            if (winningCID == bytes32(0)) revert TC_NoSubmissions();\n            if (submissionCount < T1_AGGREGATORS_PER_BATCH / 2 + 1)\n                revert TC_InsufficientSubmissions();\n            b.finalized = true;\n            b.finalCID = winningCID;\n            tier1","answered_00100"),
+("punishing auditors: skips the last seat of each batch",A,"            for (uint a = 0; a < auditorCount; a++) {\n                address auditor = batch.auditors[a];\n                bool missedVote","            for (uint a = 0; a < auditorCount - 1; a++) {\n                address auditor = batch.auditors[a];\n                bool missedVote","auditorsFirstMiss_00100"),
+("punishing: never counts earlier misses across models",V,"        if (s5GlobalThreshold != 0) {\n            globalCount","        if (false) {\n            globalCount","auditorsWorst_00100"),
+("punishing aggregators: a wrong result costs nothing",C,"                if (cid != finalCID) {","                if (cid != finalCID && false) {","aggregatorsFirstFault_00100"),
+("giving back places: auditors are forgotten",C,"        dinTaskAuditorContract.decrementAuditorRegistrations(_GI);\n","","answered_00100"),
+("a recount group: nobody checks that the three may still work",C,"                !_isInArray(pool[i], excluded) &&\n                dinvalidatorStakeContract.isValidatorActive(pool[i])","                !_isInArray(pool[i], excluded)","disputes"),
+]
+n=0
+for name,f,a,b,t in P:
+    s=open(f).read(); assert s.count(a)==1,(name,s.count(a))
+    open(f,"w").write(s.replace(a,b))
+    r=subprocess.run([H+"forge","test","--use",H+"solc","--offline","--match-contract","^GasPerTransaction","--match-test",t],capture_output=True,text=True)
+    open(f,"w").write(s)
+    o=r.stdout+r.stderr
+    m=re.search(r"\[FAIL: (.*?)\] test",o); ok=bool(m); n+=ok
+    print(("CAUGHT " if ok else "MISSED ")+name+" -> "+((m.group(1) if m else o[-300:])[:150]),flush=True)
+print(f"{n} of {len(P)} caught")

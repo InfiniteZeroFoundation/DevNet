@@ -1,0 +1,12 @@
+CAUGHT drawing audit batches: no mark for who audits what -> createAuditorsBatches: not the recorded number any more: 11898437 !~= 14156250 (max delta: 1.0000000000000000%, real delta: 15.9492309050772626%)
+CAUGHT drawing audit batches: reads the list length from storage for each update -> createAuditorsBatches: not the recorded number any more: 38968750 !~= 37781250 (max delta: 1.0000000000000000%, real delta: 3.1430934656741108%)
+CAUGHT checking test data: stops after the first batch -> setTestDataAssignedFlag: not the recorded number any more: 46752 !~= 121982 (max delta: 1.0000000000000000%, real delta: 61.6730337262874850%)
+CAUGHT closing the evaluation: no event for each score -> closeLMsubmissionsEvaluation: not the recorded number any more: 6992187 !~= 8007812 (max delta: 1.0000000000000000%, real delta: 12.6829276211779197%)
+CAUGHT drawing aggregation batches: no mark for who combines -> autoCreateTier1AndTier2: not the recorded number any more: 9570312 !~= 11781250 (max delta: 1.0000000000000000%, real delta: 18.7665824933687002%)
+CAUGHT closing T1: nobody's work is counted for pay -> finalizeT1Aggregation: not the recorded number any more: 3375000 !~= 5640625 (max delta: 1.0000000000000000%, real delta: 40.1662049861495844%)
+CAUGHT punishing auditors: skips the last seat of each batch -> slashAuditors, first time: not the recorded number any more: 9570312 !~= 14117187 (max delta: 1.0000000000000000%, real delta: 32.2080808308340748%)
+CAUGHT punishing: never counts earlier misses across models -> slashAuditors, worst: not the recorded number any more: 11609375 !~= 18281250 (max delta: 1.0000000000000000%, real delta: 36.4957264957264957%)
+CAUGHT punishing aggregators: a wrong result costs nothing -> slashAggregators, first time: not the recorded number any more: 5214843 !~= 6250000 (max delta: 1.0000000000000000%, real delta: 16.5625120000000000%)
+CAUGHT giving back places: auditors are forgotten -> releaseGIRegistrationSlots: not the recorded number any more: 3421875 !~= 6875000 (max delta: 1.0000000000000000%, real delta: 50.2272727272727272%)
+CAUGHT a recount group: nobody checks that the three may still work -> resolveDispute: not the recorded number any more: 1045898 !~= 2439453 (max delta: 1.0000000000000000%, real delta: 57.1257162978749744%)
+11 of 11 caught

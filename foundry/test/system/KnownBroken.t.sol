@@ -286,6 +286,37 @@ contract KnownBrokenTest is HandPlayed {
         assertTrue(_isOver(), "R5 #222: a year later, the round still can't end");
     }
 
+    /// @dev #402. 134 people send an update and 135 auditors sign up. Everyone is
+    ///      honest and present, but drawing who scores what needs more gas than
+    ///      one transaction may ask for. GasPerTransaction.t.sol has the numbers.
+    /// forge-config: default.isolate = true
+    function test_402_drawFitsInOneTransaction() public {
+        _owner("startDINaggregatorsRegistration(uint256)");
+        _owner("closeDINaggregatorsRegistration(uint256)");
+        _owner("startDINauditorsRegistration(uint256)");
+        for (uint256 i = 0; i < 135; i++) {
+            address auditor = _validator("auditor", i);
+            vm.prank(auditor);
+            ta.registerDINAuditor(1);
+        }
+        _owner("closeDINauditorsRegistration(uint256)");
+        _owner("startLMsubmissions(uint256)");
+        for (uint256 i = 0; i < 134; i++) {
+            vm.prank(makeAddr(string.concat("client", vm.toString(i))));
+            ta.submitLocalModel(keccak256(abi.encode(i)), 1);
+        }
+        _owner("closeLMsubmissions(uint256)");
+        vm.roll(vm.getBlockNumber() + 8);
+        tc.lockAuditSeed(1);
+
+        bytes memory draw = abi.encodeCall(tc.createAuditorsBatches, (1));
+        vm.prank(owner);
+        (bool fits,) = address(tc).call{gas: 16_777_216 - 21_000}(draw); // the base cost comes on top
+        if (fits) return;
+        _owner("createAuditorsBatches(uint256)"); // nothing else is wrong: with more gas it works
+        fail("R5 #402: 134 updates and 135 auditors are too many for one transaction");
+    }
+
     /// @dev #470. The representative bans an aggregator in the middle of a round.
     ///      Their third missed duty would put them in jail, which is refused for
     ///      someone banned, and with it everyone's penalties and the round's end.

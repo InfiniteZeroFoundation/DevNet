@@ -1,0 +1,27 @@
+RECORD=true N=1000 PLAY=1   1000 | slashAuditors, first time | 42531250 | DOES NOT FIT
+RECORD=true N=1000 PLAY=2   1000 | slashAuditors, worst | 55187500 | DOES NOT FIT
+RECORD=true N=1000 PLAY=3   1000 | slashAuditors, worst, check on | 58000000 | DOES NOT FIT
+RECORD=true N=2000 PLAY=1   2000 | slashAuditors, first time | 42531250 | DOES NOT FIT
+RECORD=true N=2000 PLAY=2   2000 | slashAuditors, worst | 55187500 | DOES NOT FIT
+RECORD=true N=2000 PLAY=3   2000 | slashAuditors, worst, check on | 58000000 | DOES NOT FIT
+RECORD=true N=10000 PLAY=1   10000 | slashAuditors, first time | 42531250 | DOES NOT FIT
+RECORD=true N=10000 PLAY=2   10000 | slashAuditors, worst | 55187500 | DOES NOT FIT
+RECORD=true N=10000 PLAY=3   10000 | slashAuditors, worst, check on | 58000000 | DOES NOT FIT
+RECORD=true N=1000 PLAY=4   1000 | slashAggregators, first time | 18187500 | DOES NOT FIT
+RECORD=true N=1000 PLAY=5   1000 | slashAggregators, worst | 22328125 | DOES NOT FIT
+RECORD=true N=2000 PLAY=4   2000 | slashAggregators, first time | 18187500 | DOES NOT FIT
+RECORD=true N=2000 PLAY=5   2000 | slashAggregators, worst | 22328125 | DOES NOT FIT
+RECORD=true N=10000 PLAY=4   10000 | slashAggregators, first time | 18187500 | DOES NOT FIT
+RECORD=true N=10000 PLAY=5   10000 | slashAggregators, worst | 22328125 | DOES NOT FIT
+RECORD=true N=10000 PLAY=0 AUDITORS=60 AGGREGATORS=63   10000 | autoCreateTier1AndTier2 | 34156250 | DOES NOT FIT
+RECORD=true N=10000 PLAY=0 AUDITORS=60 AGGREGATORS=63   10000 | closeLMsubmissionsEvaluation | 4871093 | fits
+RECORD=true N=10000 PLAY=0 AUDITORS=60 AGGREGATORS=63   10000 | createAuditorsBatches | 22031250 | DOES NOT FIT
+RECORD=true N=10000 PLAY=0 AUDITORS=60 AGGREGATORS=63   10000 | finalizeT1Aggregation | 3441406 | fits
+RECORD=true N=10000 PLAY=0 AUDITORS=60 AGGREGATORS=63   10000 | finalizeT2Aggregation | 209820 | fits
+RECORD=true N=10000 PLAY=0 AUDITORS=60 AGGREGATORS=63   10000 | releaseGIRegistrationSlots | 1470703 | fits
+RECORD=true N=10000 PLAY=0 AUDITORS=60 AGGREGATORS=63   10000 | setTestDataAssignedFlag | 92284 | fits
+RECORD=true N=10000 PLAY=0 AUDITORS=60 AGGREGATORS=75   10000 | autoCreateTier1AndTier2 | 34250000 | DOES NOT FIT
+RECORD=true N=10000 PLAY=0 AUDITORS=60 AGGREGATORS=75   10000 | createAuditorsBatches | 22031250 | DOES NOT FIT
+RECORD=true N=125 PLAY=0 AUDITORS=126   125 | createAuditorsBatches | 15750000 | fits
+RECORD=true N=131 PLAY=0 AUDITORS=132   131 | createAuditorsBatches | 16500000 | fits
+RECORD=true N=134 PLAY=0 AUDITORS=135   134 | createAuditorsBatches | 16875000 | DOES NOT FIT
