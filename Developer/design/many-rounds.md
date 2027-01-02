@@ -1,10 +1,10 @@
-# Growing to millions of devices: many rounds, in groups and tiers
+# Growing to billions of devices: many rounds, in groups and tiers
 
 **Status:** proposal for review by Abraham and Umer. Nothing here is built. Contract work starts only once the design is agreed and recorded in [MECHANISM_DESIGN.md](MECHANISM_DESIGN.md).
 
-**Direction (Abraham, 2 January 2027):** millions of devices take part *over many rounds*, not all in one. Each round uses a random few thousand. Inside a round, people work in groups, and results are averaged off-chain in tiers. Everything else on this page is a proposal.
+**Direction (Abraham, 2 January 2027):** billions of devices take part *over many rounds*, not all in one. Each round uses a random few thousand. Inside a round, people work in groups, and results are averaged off-chain in tiers. Everything else on this page is a proposal.
 
-This follows the white paper: groups and "a further tier" (3.2.1), "independent groups" for large rounds (9.2), and the design it builds on, which served about ten million daily devices with typically a few hundred in each round (section 1).
+This follows the white paper: groups and "a further tier" (3.2.1), "independent groups" for large rounds (9.2), and the design it builds on, which served about ten million daily devices with typically a few hundred in each round, and was built to scale toward billions (section 1).
 
 ## Why
 
@@ -27,6 +27,7 @@ An example, not a recommendation: 2,500 updates, in groups of 10 people and 50 u
 | Averaging | 50 first groups and 1 final group, 510 aggregators |
 | Validators in all | 1,010 |
 | Rounds for a million devices to take part once | 400, if nobody is drawn twice |
+| For a billion | 400,000. One model alone can't do that: it takes many models side by side, and larger rounds |
 
 With today's groups of three, the same round would need 2,500 auditors. So group size matters as much as splitting the work.
 
@@ -43,7 +44,7 @@ These were measured once, on today's contract with the group size changed in a t
 
 ## What has to be decided
 
-1. **Who takes part when more people want to join than there are places?** Not urgent: first come, first served works for the first rounds. Abraham's view: a person is known by their public key and may use several, as long as their updates improve the model, and the model owner doesn't pick. Fast devices may be the best suited, so their advantage shouldn't be designed away. A possible middle ground: each device works out for itself, from the round's random number, whether it's invited, and the first invited devices to finish fill the round. If too few finish, more are invited, until everyone may join. The chain then does work for each place, not for each device, so it doesn't matter to the chain whether a thousand or ten million are waiting. Details, a rough simulation and what to watch for: [#483](https://github.com/InfiniteZeroFoundation/DevNet/issues/483).
+1. **Who takes part when more people want to join than there are places?** Not urgent: first come, first served works for the first rounds. Abraham's view: a person is known by their public key and may use several, as long as their updates improve the model, and the model owner doesn't pick. Fast devices may be the best suited, so their advantage shouldn't be designed away, but the same kind of device shouldn't win every time. A possible middle ground: each device works out for itself, from the round's random number, whether it's invited. Some places go to the first to finish, and the rest are drawn at random from the others that finish in time. If too few finish, more are invited, until everyone may join. The chain then does work for each invited device, not for each device that exists. Details, a rough simulation and what to watch for: [#483](https://github.com/InfiniteZeroFoundation/DevNet/issues/483).
 2. **How large is a group, in each tier?** Larger is safer and costs more.
 3. **How many updates in a round?** More means fewer rounds, but more validators at once.
 4. **What if one group doesn't finish?** Today it stops everyone ([#222](https://github.com/InfiniteZeroFoundation/DevNet/issues/222)). With hundreds of groups, one failing becomes normal. Should the round go on without it, or redraw it?
@@ -59,4 +60,5 @@ These were measured once, on today's contract with the group size changed in a t
 
 - **Many transactions.** An auditor sends two for each update they score: 100 in the example. Sealing a whole group's scores at once would cut that.
 - **Fees for people with data.** Each update is still a transaction somebody pays for ([#416](https://github.com/InfiniteZeroFoundation/DevNet/issues/416)).
+- **Diversity by itself.** A wide draw brings in different people, but the model owner's test data decides whose updates count. If that data is narrow, unusual but honest updates are turned away ([#406](https://github.com/InfiniteZeroFoundation/DevNet/issues/406), [#455](https://github.com/InfiniteZeroFoundation/DevNet/issues/455)).
 - **Learning.** Whether a model learns as well from a few thousand devices a round, with very different data, has to be tested with real training.
