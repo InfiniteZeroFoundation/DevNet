@@ -43,10 +43,7 @@ These were measured once, on today's contract with the group size changed in a t
 
 ## What has to be decided
 
-1. **Who picks the devices for a round?** This is the hardest one. Today anyone may send an update until the round is full. That favors the fastest, and lets one person fill a round with junk. A fair draw needs people to sign up first, and one person can sign up many times, because people with data stake nothing. Letting the model owner choose would give them more power than they have today.
-   - *a)* First come, first served, as today.
-   - *b)* Sign up, then a random draw. Needs some limit on signing up many times.
-   - *c)* Each device works out from the round's random number whether it's its turn. Cheap, but has the same problem with many sign-ups.
+1. **Who takes part when more people want to join than there are places?** Not urgent: first come, first served works for the first rounds. Abraham's view: a person is known by their public key and may use several, as long as their updates improve the model, and the model owner doesn't pick. A possible middle ground is to keep sign-up open for a fixed time, let everyone in if there are enough places, and draw at random if there aren't. Details and what to watch for: [#483](https://github.com/InfiniteZeroFoundation/DevNet/issues/483).
 2. **How large is a group, in each tier?** Larger is safer and costs more.
 3. **How many updates in a round?** More means fewer rounds, but more validators at once.
 4. **What if one group doesn't finish?** Today it stops everyone ([#222](https://github.com/InfiniteZeroFoundation/DevNet/issues/222)). With hundreds of groups, one failing becomes normal. Should the round go on without it, or redraw it?
