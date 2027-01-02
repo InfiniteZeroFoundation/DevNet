@@ -1,0 +1,15 @@
+# Widening invitations: each ready device checks privately whether it's invited. The odds
+# start at 1 in 1024 and double each step until enough finish, or everyone may join.
+# speed: lognormal minutes to train. reliab: 8% of invited never finish (paper 9.2: 6-10%).
+import numpy as np
+rng=np.random.default_rng(1)
+P=2500
+for STEP in (30,):
+  for n in (500,10_000,100_000,1_000_000,5_000_000):
+    u=rng.random(n); t=rng.lognormal(np.log(10),0.6,n); ok=rng.random(n)>0.08
+    k=np.maximum(0,np.ceil(np.log2(np.maximum(u*1024,1e-9)))) ; k=np.minimum(k,10)
+    done=np.where(ok,k*STEP+t,np.inf); order=np.argsort(done)
+    got=order[:P][np.isfinite(done[order[:P]])]; end=done[got].max() if len(got)>=P else 10*STEP+60
+    invited=(k*STEP<=end).sum(); fast=t<=np.median(t)
+    fc=np.argsort(np.where(ok,t,np.inf))[:P]; fc=fc[ok[fc]]
+    print(f"devices {n:>9,} places filled {len(got):>5} invited {invited:>6,} minutes {end:5.0f} fastest half's share: here {fast[got].mean():.0%}, first come first served {fast[fc].mean():.0%}, devices that trained under FCFS: all {n:,}")

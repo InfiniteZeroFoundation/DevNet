@@ -16,7 +16,7 @@ Newest first. One entry per session.
 - **Raised on GitHub:** [a comment on #402](https://github.com/InfiniteZeroFoundation/DevNet/issues/402#issuecomment-8303442321) with the numbers and the options.
 - **Held for Abraham:** nothing new.
 - **Later that day, with Abraham:** he said that millions of devices should take part over many rounds. A [design proposal](https://github.com/InfiniteZeroFoundation/DevNet/blob/loop/402-many-rounds/Developer/design/many-rounds.md) is on `loop/402-many-rounds`, not checked by critics. The group sizes in it were measured once ([test](workings/402-gas-limits/evidence/GroupSize.t.sol.txt)).
-- **Raised with his agreement:** [#483](https://github.com/InfiniteZeroFoundation/DevNet/issues/483), who takes part when a round is full. Not urgent.
+- **Raised with his agreement:** [#483](https://github.com/InfiniteZeroFoundation/DevNet/issues/483), who takes part when a round is full. Not urgent. Updated after he asked to keep the advantage of fast devices and to scale to millions ([rough simulation](workings/402-gas-limits/evidence/invitations-simulation.py.txt)).
 - **Next session:** piece 3, a whole round on GitHub.
 
 ## 1 January 2027: the living test, second session (#154, #36)
