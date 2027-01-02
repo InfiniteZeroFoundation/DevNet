@@ -1,0 +1,27 @@
+# bash gates.sh on loop/402-gas-limits at 8e2299f
+PASS  contracts-build
+PASS  contract-size
+PASS  contracts-unchanged
+PASS  abi-in-sync
+PASS  contracts-tests
+SKIP  living-test   (not built yet)
+PASS  hardhat-tests
+PASS  deps-unchanged
+PASS  dependencies
+PASS  python-lint
+PASS  python-tests
+PASS  doc-links
+
+# LIVING_RUNS=2560 bash gates.sh on the merge into loop/testnet at 069c019 (only log, queue, story and this file changed since)
+PASS  contracts-build
+PASS  contract-size
+PASS  contracts-unchanged
+PASS  abi-in-sync
+PASS  contracts-tests
+PASS  living-test
+PASS  hardhat-tests
+PASS  deps-unchanged
+PASS  dependencies
+PASS  python-lint
+PASS  python-tests
+PASS  doc-links

@@ -1,0 +1,61 @@
+No files changed, compilation skipped
+
+Ran 1 test for test/system/KnownBroken.t.sol:HandPlayedRoundTest
+[PASS] test_roundWithEveryonePresentEndsWithAModel() (gas: 7441831)
+Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 6.24ms (3.77ms CPU time)
+
+Ran 1 test for test/system/LivingTest.t.sol:IssuanceTest
+[PASS] test_issuanceFallsOnScheduleAndStops() (gas: 28314330)
+Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 2.48ms (1.73ms CPU time)
+
+Ran 20 tests for test/system/RareCases.t.sol:RareCasesTest
+[PASS] test_aBanFreezesTheStake() (gas: 359146)
+[PASS] test_aClosedFaucetStaysClosed() (gas: 52579)
+[PASS] test_aLiftedBanDoesNotEndAJail() (gas: 335220)
+[PASS] test_aModelThatChangedHandsIsNotApproved() (gas: 19931510)
+[PASS] test_aRemovedFeeSourceIsRefused() (gas: 24768)
+[PASS] test_aScoreAtTheLimitIsNotPunished() (gas: 7298336)
+[PASS] test_aStoppedModelIsStoppedUnderItsRealNumber() (gas: 10401817)
+[PASS] test_anEmptySealIsRefused() (gas: 6796866)
+[PASS] test_leavingMeansNoWork() (gas: 344030)
+[PASS] test_missesStartAgainAfterAJail() (gas: 828004)
+[PASS] test_noBatchWhenOneOfThreeAuditorsLeft() (gas: 1658173)
+[PASS] test_nothingEndsAJailEarly() (gas: 383216)
+[PASS] test_registryFeesAndPapers() (gas: 10721941)
+[PASS] test_settingUpNeedsAuthorization() (gas: 9866467)
+[PASS] test_theAnnouncedScheduleIsTheRealOne() (gas: 21959)
+[PASS] test_theLimitOnNewInzIsForEveryoneTogether() (gas: 319201)
+[PASS] test_theTreasurysPartHasACeiling() (gas: 23848)
+[PASS] test_treasuryPaysWhoItShould() (gas: 197504)
+[PASS] test_twoFaultsInOneBatchAreChargedOnce() (gas: 7127700)
+[PASS] test_twoWonChallengesGiveTwoBondsBack() (gas: 12496290)
+Suite result: ok. 20 passed; 0 failed; 0 skipped; finished in 22.57ms (20.21ms CPU time)
+
+Ran 3 tests for test/system/LivingTest.t.sol:LivingTest
+[PASS] invariant_theRulesAlwaysHold() (runs: 2560, calls: 384000, reverts: 0)
+
+╭---------------+-------------------+-------+---------+----------╮
+| Contract      | Selector          | Calls | Reverts | Discards |
++================================================================+
+| SystemHandler | breakRules        | 47894 | 0       | 0        |
+|---------------+-------------------+-------+---------+----------|
+| SystemHandler | challengeResult   | 48206 | 0       | 0        |
+|---------------+-------------------+-------+---------+----------|
+| SystemHandler | challengeTestData | 48000 | 0       | 0        |
+|---------------+-------------------+-------+---------+----------|
+| SystemHandler | collect           | 48265 | 0       | 0        |
+|---------------+-------------------+-------+---------+----------|
+| SystemHandler | housekeeping      | 47778 | 0       | 0        |
+|---------------+-------------------+-------+---------+----------|
+| SystemHandler | moveStake         | 48108 | 0       | 0        |
+|---------------+-------------------+-------+---------+----------|
+| SystemHandler | passTime          | 47811 | 0       | 0        |
+|---------------+-------------------+-------+---------+----------|
+| SystemHandler | playRound         | 47938 | 0       | 0        |
+╰---------------+-------------------+-------+---------+----------╯
+
+[PASS] test_mostRoundsReachTheEnd() (gas: 3162)
+[PASS] test_nobodyUsesAnothersPower() (gas: 161352931)
+Suite result: ok. 3 passed; 0 failed; 0 skipped; finished in 1764.92s (1777.28s CPU time)
+
+Ran 4 test suites in 1764.92s (1764.95s CPU time): 25 tests passed, 0 failed, 0 skipped (25 total tests)
