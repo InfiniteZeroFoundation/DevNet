@@ -14,7 +14,7 @@ import {DINTaskAuditor} from "../src/DINTaskAuditor.sol";
 import {EnabledModelRegistry} from "./utils/EnabledModelRegistry.sol";
 
 /// @title Does each step of a round fit in one transaction? (issues #402, #78)
-///        This contract plays and measures; the tests are in the one below it.
+///        This contract plays and measures; the tests are in the two below it.
 ///
 /// @notice OP Sepolia rejects a transaction that asks for more than 16,777,216
 ///         gas (EIP-7825). Some steps of a round go through every submission or
@@ -28,7 +28,7 @@ import {EnabledModelRegistry} from "./utils/EnabledModelRegistry.sol";
 ///         forge test --match-contract GasPerTransaction -vv
 ///
 ///         Any other size, without comparing (PLAY is the order in `Play`):
-///         RECORD=true N=250 PLAY=0 VALIDATORS=90 \
+///         RECORD=true N=250 PLAY=0 AUDITORS=90 AGGREGATORS=93 \
 ///             forge test --match-test test_anySize -vv
 ///
 ///         The results, explained: Developer/design/gas-per-transaction.md
@@ -43,24 +43,27 @@ import {EnabledModelRegistry} from "./utils/EnabledModelRegistry.sol";
 ///           1/64 of its gas when it calls another.
 ///         - It is found by trying: the same call, from the same state, with
 ///           less and less gas. It is at most 0.1% too high.
-///         - Each number is compared with the one recorded below. More than 5%
+///         - Each number is compared with the one recorded below. More than 1%
 ///           off means the contracts changed: measure again and update both
 ///           this file and the page.
 abstract contract GasRound is Test {
     uint256 internal constant CAP = 16_777_216;
     uint256 internal constant BASE = 21_000;
-    /// @dev Of each kind. 300 is what MAX_REGISTERED_AUDITORS and _AGGREGATORS allow.
-    uint256 internal immutable VALIDATORS = vm.envOr("VALIDATORS", uint256(300));
+    uint256 internal immutable auditorCount;
+    uint256 internal immutable aggregatorCount;
     uint256 internal constant GI = 1;
     bytes32 internal constant SALT = "salt";
 
-    /// @dev Who misbehaves in the round, and how much it costs to punish them.
+    /// @dev Who does something wrong in the round. In all but the first, people
+    ///      also ask to leave once their work is done, which makes a penalty
+    ///      dearer: it has to be taken from two pots.
     enum Play {
         EveryoneAnswers,
-        AuditorsMissOnce, // every auditor leaves out their last score; nobody has a past
-        AuditorsWorstCase, // the same, and every one of them has missed before (see _givePast)
-        AggregatorsMissOnce, // in each batch one is missing and one has another result
-        AggregatorsWorstCase
+        AuditorsFirstMiss, // every auditor leaves out their last score; nobody has missed before
+        AuditorsWorst, // the same, with the history in _giveHistory
+        AuditorsWorstCheckOn, // the same, and the model owner has switched on setS3SlashingEnabled
+        AggregatorsFirstFault, // in each batch one is missing and one has another result
+        AggregatorsWorst // the same, with the history in _giveHistory
     }
 
     DinToken internal token;
@@ -70,9 +73,16 @@ abstract contract GasRound is Test {
     DINTaskAuditor internal ta;
     address internal secondModel = makeAddr("second model");
     address internal thirdModel = makeAddr("third model");
+    address internal fourthModel = makeAddr("fourth model");
 
     address[] internal aggs;
     address[] internal auds;
+    mapping(address => uint256) internal stakeBefore;
+
+    constructor(uint256 auditors, uint256 aggregators) {
+        auditorCount = auditors;
+        aggregatorCount = aggregators;
+    }
 
     // ── Setting up ───────────────────────────────────────────────────────────
 
@@ -103,6 +113,7 @@ abstract contract GasRound is Test {
         platform.addSlasherContract(address(ta));
         platform.addSlasherContract(secondModel);
         platform.addSlasherContract(thirdModel);
+        platform.addSlasherContract(fourthModel);
         tc.setDINTaskCoordinatorAsSlasher();
         tc.setDINTaskAuditorAsSlasher();
         tc.setGenesisModelIpfsHash("genesis");
@@ -113,10 +124,8 @@ abstract contract GasRound is Test {
         token.approve(address(ta), type(uint256).max);
         ta.depositRewards(GI, 1 ether);
 
-        for (uint256 i; i < VALIDATORS; i++) {
-            aggs.push(_validator("aggregator", i));
-            auds.push(_validator("auditor", i));
-        }
+        for (uint256 i; i < aggregatorCount; i++) aggs.push(_validator("aggregator", i));
+        for (uint256 i; i < auditorCount; i++) auds.push(_validator("auditor", i));
     }
 
     function _validator(string memory job, uint256 i) private returns (address who) {
@@ -129,16 +138,42 @@ abstract contract GasRound is Test {
         vm.stopPrank();
     }
 
-    /// @dev The past that makes the next miss the most expensive one to punish:
-    ///      two earlier misses in this model and three in others. The next is
-    ///      the third here and the sixth overall, so both counters run out, are
-    ///      cleared, and the person goes to jail. The model contracts are
-    ///      impersonated, because playing those earlier rounds takes too long.
-    function _givePast(address who, address thisModel) private {
-        for (uint256 k; k < 5; k++) {
-            vm.prank(k < 2 ? thisModel : k < 4 ? secondModel : thirdModel);
-            stake.slashPartial(who, 3 ether, "earlier miss", GI);
+    /// @dev The history that makes a miss the most expensive to punish, of those
+    ///      we tried. Not a proof that none is worse. Everyone was jailed once
+    ///      because of another model, came back after the week, and then missed
+    ///      five times in other models within a week. They never missed in this
+    ///      model, so its records about them are still empty and cost the most to
+    ///      write. The next miss is the sixth, and they go to jail again.
+    ///      The other models' contracts are impersonated; the rest really happens.
+    function _giveHistory() private {
+        for (uint256 i; i < auditorCount + aggregatorCount; i++) {
+            for (uint256 k; k < 3; k++) _missElsewhere(_person(i), secondModel);
         }
+        vm.warp(vm.getBlockTimestamp() + stake.s5JailDuration() + 1);
+        for (uint256 i; i < auditorCount + aggregatorCount; i++) {
+            vm.prank(_person(i));
+            stake.reactivate();
+            for (uint256 k; k < 5; k++) {
+                _missElsewhere(_person(i), k < 2 ? secondModel : k < 4 ? thirdModel : fourthModel);
+            }
+        }
+    }
+
+    function _missElsewhere(address who, address model) private {
+        vm.resetGasMetering();
+        vm.prank(model);
+        stake.slashPartial(who, 3 ether, "missed elsewhere", 1);
+    }
+
+    function _person(uint256 i) private view returns (address) {
+        return i < auditorCount ? auds[i] : aggs[i - auditorCount];
+    }
+
+    /// @dev Asks for everything back but 1, so that a penalty takes from both pots.
+    function _leave(address who) internal {
+        uint256 all = stake.getStake(who);
+        vm.prank(who);
+        stake.unstake(all - 1 ether);
     }
 
     // ── Measuring ────────────────────────────────────────────────────────────
@@ -174,7 +209,7 @@ abstract contract GasRound is Test {
             )
         );
         if (vm.envOr("RECORD", false)) return;
-        assertApproxEqRel(measured, recorded, 0.05e18, string.concat(name, ": not the recorded number any more"));
+        assertApproxEqRel(measured, recorded, 0.01e18, string.concat(name, ": not the recorded number any more"));
         assertEq(measured > CAP, recorded > CAP, string.concat(name, ": fits, where it didn't, or the other way round"));
     }
 
@@ -187,6 +222,10 @@ abstract contract GasRound is Test {
     function _take(bytes memory data) internal {
         (bool ok, bytes memory why) = address(tc).call(data);
         assertTrue(ok, vm.toString(why));
+    }
+
+    function _min(uint256 a, uint256 b) internal pure returns (uint256) {
+        return a < b ? a : b;
     }
 
     function _max(uint256 a, uint256 b) internal pure returns (uint256) {
@@ -202,13 +241,13 @@ abstract contract GasRound is Test {
     function _registerAndSubmit(uint256 n) internal {
         tc.startGI(GI);
         tc.startDINaggregatorsRegistration(GI);
-        for (uint256 i; i < VALIDATORS; i++) {
+        for (uint256 i; i < aggregatorCount; i++) {
             vm.prank(aggs[i]);
             tc.registerDINaggregator(GI);
         }
         tc.closeDINaggregatorsRegistration(GI);
         tc.startDINauditorsRegistration(GI);
-        for (uint256 i; i < VALIDATORS; i++) {
+        for (uint256 i; i < auditorCount; i++) {
             vm.prank(auds[i]);
             ta.registerDINAuditor(GI);
         }
@@ -230,10 +269,7 @@ abstract contract GasRound is Test {
         bytes memory draw = abi.encodeCall(tc.createAuditorsBatches, (GI));
         worst = _limitNeeded(address(this), address(tc), draw);
         uint256 before = vm.snapshotState();
-        for (uint256 i; i < VALIDATORS - 3 * batches; i++) {
-            vm.prank(auds[i]);
-            stake.unstake(100 ether);
-        }
+        for (uint256 i; i < auditorCount - 3 * batches; i++) _leave(auds[i]);
         worst = _max(worst, _limitNeeded(address(this), address(tc), draw));
         vm.revertToState(before);
     }
@@ -263,27 +299,31 @@ abstract contract GasRound is Test {
         return (99 - 10 * k, !refuse || k == 0);
     }
 
+    /// @dev Everyone seals all their scores, then opens them (or all but the last).
     function _score(bool refuse, bool leaveOutLast) internal {
+        _sealOrOpen(refuse, false, false);
+        tc.startLMsubmissionsEvaluationReveal(GI);
+        _sealOrOpen(refuse, leaveOutLast, true);
+    }
+
+    function _sealOrOpen(bool refuse, bool leaveOutLast, bool open) internal {
         uint256 batches = ta.AuditorsBatchCount(GI);
-        for (uint256 pass; pass < 2; pass++) {
-            for (uint256 b; b < batches; b++) {
-                vm.resetGasMetering();
-                (, address[] memory seats, uint256[] memory models,) = ta.getAuditorsBatch(GI, b);
-                for (uint256 j; j < models.length; j++) {
-                    if (pass == 1 && leaveOutLast && j == models.length - 1) break;
-                    for (uint256 k; k < 3; k++) {
-                        (uint256 score, bool vote) = _answer(refuse, k);
-                        vm.prank(seats[k]);
-                        if (pass == 1) {
-                            ta.revealAuditScore(GI, b, models[j], score, vote, SALT);
-                        } else {
-                            bytes32 seal = keccak256(abi.encode(score, vote, SALT, seats[k], GI, b, models[j]));
-                            ta.commitAuditScore(GI, b, models[j], seal);
-                        }
+        for (uint256 b; b < batches; b++) {
+            vm.resetGasMetering();
+            (, address[] memory seats, uint256[] memory models,) = ta.getAuditorsBatch(GI, b);
+            uint256 last = models.length - (leaveOutLast ? 1 : 0);
+            for (uint256 j; j < last; j++) {
+                for (uint256 k; k < 3; k++) {
+                    (uint256 score, bool vote) = _answer(refuse, k);
+                    vm.prank(seats[k]);
+                    if (open) {
+                        ta.revealAuditScore(GI, b, models[j], score, vote, SALT);
+                    } else {
+                        bytes32 seal = keccak256(abi.encode(score, vote, SALT, seats[k], GI, b, models[j]));
+                        ta.commitAuditScore(GI, b, models[j], seal);
                     }
                 }
             }
-            if (pass == 0) tc.startLMsubmissionsEvaluationReveal(GI);
         }
     }
 
@@ -322,16 +362,17 @@ abstract contract GasRound is Test {
         }
     }
 
+    /// @dev Is anyone left for the final batch (T2)? Without one there is no new
+    ///      model (#431). With 300 updates and 300 aggregators nobody is.
     function _hasT2() internal view returns (bool) {
-        return tc.tier1BatchCount(GI) < VALIDATORS / 3;
+        return 3 * tc.tier1BatchCount(GI) + 3 <= aggregatorCount;
     }
 
-    /// @dev How many batches a round of `n` gets: one for every three updates,
-    ///      two left over are enough for one more, and three people are needed
-    ///      for each.
-    function _batchesFor(uint256 n) internal view returns (uint256 batches) {
+    /// @dev How many batches `n` updates get: one for every three, two left over
+    ///      are enough for one more, and each needs three people.
+    function _batchesFor(uint256 n, uint256 people) internal pure returns (uint256 batches) {
         batches = (n + 1) / 3;
-        if (batches > VALIDATORS / 3) batches = VALIDATORS / 3;
+        if (batches > people / 3) batches = people / 3;
     }
 
     /// @param recorded In order. EveryoneAnswers: draw the audit batches, confirm
@@ -339,23 +380,18 @@ abstract contract GasRound is Test {
     ///        close T1, close T2, give back places. Otherwise: punish.
     function _round(uint256 n, Play play, uint256[7] memory recorded) internal {
         bool measure = play == Play.EveryoneAnswers;
-        bool auditorsMiss = play == Play.AuditorsMissOnce || play == Play.AuditorsWorstCase;
-        bool aggregatorsMiss = play == Play.AggregatorsMissOnce || play == Play.AggregatorsWorstCase;
-        bool worst = play == Play.AuditorsWorstCase || play == Play.AggregatorsWorstCase;
+        bool auditorsMiss =
+            play == Play.AuditorsFirstMiss || play == Play.AuditorsWorst || play == Play.AuditorsWorstCheckOn;
+        bool aggregatorsMiss = play == Play.AggregatorsFirstFault || play == Play.AggregatorsWorst;
+        bool history = !measure && play != Play.AuditorsFirstMiss && play != Play.AggregatorsFirstFault;
 
-        if (worst) {
-            ta.setS3SlashingEnabled(true); // off by default; more to read when on
-            for (uint256 i; i < VALIDATORS; i++) {
-                vm.resetGasMetering();
-                _givePast(auds[i], address(ta));
-                _givePast(aggs[i], address(tc));
-            }
-        }
+        if (history) _giveHistory();
+        if (play == Play.AuditorsWorstCheckOn) ta.setS3SlashingEnabled(true); // off by default
 
         _registerAndSubmit(n);
-        if (measure) _check("createAuditorsBatches", n, _drawLimit(_batchesFor(n)), recorded[0]);
+        if (measure) _check("createAuditorsBatches", n, _drawLimit(_batchesFor(n, auditorCount)), recorded[0]);
         _take(abi.encodeCall(tc.createAuditorsBatches, (GI)));
-        assertEq(ta.AuditorsBatchCount(GI), _batchesFor(n), "not the round this was meant to measure");
+        assertEq(ta.AuditorsBatchCount(GI), _batchesFor(n, auditorCount), "not the round this was meant to measure");
 
         _assignTestData();
         if (measure) {
@@ -377,7 +413,8 @@ abstract contract GasRound is Test {
             tc.autoCreateTier1AndTier2(GI);
         }
         if (!auditorsMiss) {
-            assertEq(tc.tier1BatchCount(GI), _batchesFor(3 * _batchesFor(n)), "not every update was accepted");
+            uint256 accepted = _min(n, 3 * _batchesFor(n, auditorCount));
+            assertEq(tc.tier1BatchCount(GI), _batchesFor(accepted, aggregatorCount), "not every update was accepted");
         }
 
         tc.startT1Aggregation(GI);
@@ -395,24 +432,19 @@ abstract contract GasRound is Test {
             tc.finalizeT2Aggregation(GI);
         }
 
-        // Leaving after the work is done moves stake to a second pot, and a
-        // penalty then has to be taken from both.
-        for (uint256 i; worst && i < VALIDATORS; i++) {
-            vm.prank(auds[i]);
-            stake.unstake(80 ether);
-            vm.prank(aggs[i]);
-            stake.unstake(80 ether);
+        for (uint256 i; i < auditorCount + aggregatorCount; i++) {
+            if (!measure) _leave(_person(i));
+            stakeBefore[_person(i)] = stake.slashableStakeOf(_person(i));
         }
         bytes memory punish = abi.encodeCall(tc.slashAuditors, (GI));
-        if (auditorsMiss) _step(worst ? "slashAuditors, worst" : "slashAuditors, first miss", n, punish, recorded[0]);
+        string memory how = history ? ", worst" : ", first time";
+        if (play == Play.AuditorsWorstCheckOn) how = ", worst, check on";
+        if (auditorsMiss) _step(string.concat("slashAuditors", how), n, punish, recorded[0]);
         else tc.slashAuditors(GI);
         punish = abi.encodeCall(tc.slashAggregators, (GI));
-        if (aggregatorsMiss) {
-            _step(worst ? "slashAggregators, worst" : "slashAggregators, first miss", n, punish, recorded[0]);
-        } else {
-            tc.slashAggregators(GI);
-        }
-        _checkPunished(n, auditorsMiss, aggregatorsMiss, worst);
+        if (aggregatorsMiss) _step(string.concat("slashAggregators", how), n, punish, recorded[0]);
+        else tc.slashAggregators(GI);
+        _checkPunished(auditorsMiss, aggregatorsMiss, history);
 
         tc.endGI(GI);
         if (measure) {
@@ -421,27 +453,26 @@ abstract contract GasRound is Test {
     }
 
     /// @dev The punishing calls are only worth measuring if they punished.
-    function _checkPunished(uint256 n, bool auditorsMiss, bool aggregatorsMiss, bool worst) private view {
+    function _checkPunished(bool auditorsMiss, bool aggregatorsMiss, bool history) private view {
         uint256 punished;
         uint256 jailed;
-        for (uint256 i; i < VALIDATORS; i++) {
-            address who = auditorsMiss ? auds[i] : aggs[i];
-            if (stake.slashableStakeOf(who) < (worst ? 85 ether : 100 ether)) punished++;
-            if (stake.s5EscalationEpoch(who) > 0) jailed++;
+        for (uint256 i; i < auditorCount + aggregatorCount; i++) {
+            address who = _person(i);
+            if (auditorsMiss ? i >= auditorCount : aggregatorsMiss ? i < auditorCount : true) continue;
+            if (stake.slashableStakeOf(who) < stakeBefore[who]) punished++;
+            if (history && stake.s5EscalationEpoch(who) == 2) jailed++;
         }
-        uint256 batches = _batchesFor(n);
-        if (auditorsMiss) {
-            assertEq(punished, 3 * batches, "every auditor with a seat should pay");
-            assertEq(jailed, worst ? 3 * batches : 0);
-        } else if (aggregatorsMiss) {
-            uint256 all = batches + (_hasT2() ? 1 : 0);
-            assertEq(punished, 2 * all, "two in every batch should pay");
-            assertEq(jailed, worst ? all : 0);
-        }
+        uint256 auditBatches = ta.AuditorsBatchCount(GI);
+        uint256 otherBatches = tc.tier1BatchCount(GI) + (_hasT2() ? 1 : 0);
+        assertEq(punished, auditorsMiss ? 3 * auditBatches : aggregatorsMiss ? 2 * otherBatches : 0);
+        assertEq(jailed, !history ? 0 : auditorsMiss ? 3 * auditBatches : otherBatches);
     }
 }
 
+/// @notice 300 of each: what MAX_REGISTERED_AUDITORS and _AGGREGATORS allow.
 contract GasPerTransactionTest is GasRound {
+    constructor() GasRound(vm.envOr("AUDITORS", uint256(300)), vm.envOr("AGGREGATORS", uint256(300))) {}
+
     // ── Every call that grows with the round, by number of updates ───────────
 
     /// forge-config: default.isolate = true
@@ -472,75 +503,102 @@ contract GasPerTransactionTest is GasRound {
     // ── Punishing. At most 300 people have a seat, so 500 is as bad as it gets ─
 
     /// forge-config: default.isolate = true
-    function test_auditorsMissOnce_00100() public {
-        _round(100, Play.AuditorsMissOnce, [uint256(13_828_125), 0, 0, 0, 0, 0, 0]);
+    function test_auditorsFirstMiss_00100() public {
+        _round(100, Play.AuditorsFirstMiss, [uint256(14_117_187), 0, 0, 0, 0, 0, 0]);
     }
 
     /// forge-config: default.isolate = true
-    function test_auditorsMissOnce_00500() public {
-        _round(500, Play.AuditorsMissOnce, [uint256(41_656_250), 0, 0, 0, 0, 0, 0]);
+    function test_auditorsFirstMiss_00500() public {
+        _round(500, Play.AuditorsFirstMiss, [uint256(42_531_250), 0, 0, 0, 0, 0, 0]);
     }
 
     /// forge-config: default.isolate = true
     function test_auditorsWorst_00100() public {
-        _round(100, Play.AuditorsWorstCase, [uint256(18_171_875), 0, 0, 0, 0, 0, 0]);
+        _round(100, Play.AuditorsWorst, [uint256(18_281_250), 0, 0, 0, 0, 0, 0]);
     }
 
     /// forge-config: default.isolate = true
     function test_auditorsWorst_00500() public {
-        _round(500, Play.AuditorsWorstCase, [uint256(54_843_750), 0, 0, 0, 0, 0, 0]);
+        _round(500, Play.AuditorsWorst, [uint256(55_187_500), 0, 0, 0, 0, 0, 0]);
     }
 
     /// forge-config: default.isolate = true
-    function test_aggregatorsMissOnce_00100() public {
-        _round(100, Play.AggregatorsMissOnce, [uint256(6_054_687), 0, 0, 0, 0, 0, 0]);
+    function test_auditorsWorstCheckOn_00100() public {
+        _round(100, Play.AuditorsWorstCheckOn, [uint256(19_218_750), 0, 0, 0, 0, 0, 0]);
     }
 
     /// forge-config: default.isolate = true
-    function test_aggregatorsMissOnce_00500() public {
-        _round(500, Play.AggregatorsMissOnce, [uint256(17_609_375), 0, 0, 0, 0, 0, 0]);
+    function test_auditorsWorstCheckOn_00500() public {
+        _round(500, Play.AuditorsWorstCheckOn, [uint256(58_000_000), 0, 0, 0, 0, 0, 0]);
+    }
+
+    /// forge-config: default.isolate = true
+    function test_aggregatorsFirstFault_00100() public {
+        _round(100, Play.AggregatorsFirstFault, [uint256(6_250_000), 0, 0, 0, 0, 0, 0]);
+    }
+
+    /// forge-config: default.isolate = true
+    function test_aggregatorsFirstFault_00500() public {
+        _round(500, Play.AggregatorsFirstFault, [uint256(18_187_500), 0, 0, 0, 0, 0, 0]);
     }
 
     /// forge-config: default.isolate = true
     function test_aggregatorsWorst_00100() public {
-        _round(100, Play.AggregatorsWorstCase, [uint256(7_296_875), 0, 0, 0, 0, 0, 0]);
+        _round(100, Play.AggregatorsWorst, [uint256(7_648_437), 0, 0, 0, 0, 0, 0]);
     }
 
     /// forge-config: default.isolate = true
     function test_aggregatorsWorst_00500() public {
-        _round(500, Play.AggregatorsWorstCase, [uint256(21_296_875), 0, 0, 0, 0, 0, 0]);
+        _round(500, Play.AggregatorsWorst, [uint256(22_328_125), 0, 0, 0, 0, 0, 0]);
     }
 
-    // ── The largest round with 300 auditors in which the call still fits ─────
+    // ── The largest round that still fits with 300 auditors, and the next ─────
 
     /// forge-config: default.isolate = true
     function test_largest_drawingAuditBatches() public {
         uint256 before = vm.snapshotState();
+        bytes memory draw = abi.encodeCall(tc.createAuditorsBatches, (GI));
+        _registerAndSubmit(124);
+        _check("createAuditorsBatches, everyone there", 124, _limitNeeded(address(this), address(tc), draw), 16_656_250);
+        vm.revertToState(before);
+        _registerAndSubmit(125);
+        _check("createAuditorsBatches, everyone there", 125, _limitNeeded(address(this), address(tc), draw), 16_968_750);
+        vm.revertToState(before);
         _registerAndSubmit(121);
-        _check("createAuditorsBatches", 121, _drawLimit(_batchesFor(121)), 16_609_375);
+        _check("createAuditorsBatches", 121, _drawLimit(_batchesFor(121, auditorCount)), 16_609_375);
         vm.revertToState(before);
         _registerAndSubmit(122);
-        _check("createAuditorsBatches", 122, _drawLimit(_batchesFor(122)), 16_906_250);
+        _check("createAuditorsBatches", 122, _drawLimit(_batchesFor(122, auditorCount)), 16_906_250);
     }
 
     /// forge-config: default.isolate = true
-    function test_largest_auditorsMissOnce_00121() public {
-        _round(121, Play.AuditorsMissOnce, [uint256(16_734_375), 0, 0, 0, 0, 0, 0]);
+    function test_largest_auditorsFirstMiss_00118() public {
+        _round(118, Play.AuditorsFirstMiss, [uint256(16_656_250), 0, 0, 0, 0, 0, 0]);
     }
 
     /// forge-config: default.isolate = true
-    function test_largest_auditorsMissOnce_00122() public {
-        _round(122, Play.AuditorsMissOnce, [uint256(17_140_625), 0, 0, 0, 0, 0, 0]);
+    function test_largest_auditorsFirstMiss_00119() public {
+        _round(119, Play.AuditorsFirstMiss, [uint256(17_078_125), 0, 0, 0, 0, 0, 0]);
     }
 
     /// forge-config: default.isolate = true
     function test_largest_auditorsWorst_00091() public {
-        _round(91, Play.AuditorsWorstCase, [uint256(16_531_250), 0, 0, 0, 0, 0, 0]);
+        _round(91, Play.AuditorsWorst, [uint256(16_640_625), 0, 0, 0, 0, 0, 0]);
     }
 
     /// forge-config: default.isolate = true
     function test_largest_auditorsWorst_00092() public {
-        _round(92, Play.AuditorsWorstCase, [uint256(17_062_500), 0, 0, 0, 0, 0, 0]);
+        _round(92, Play.AuditorsWorst, [uint256(17_171_875), 0, 0, 0, 0, 0, 0]);
+    }
+
+    /// forge-config: default.isolate = true
+    function test_largest_auditorsWorstCheckOn_00085() public {
+        _round(85, Play.AuditorsWorstCheckOn, [uint256(16_328_125), 0, 0, 0, 0, 0, 0]);
+    }
+
+    /// forge-config: default.isolate = true
+    function test_largest_auditorsWorstCheckOn_00086() public {
+        _round(86, Play.AuditorsWorstCheckOn, [uint256(16_875_000), 0, 0, 0, 0, 0, 0]);
     }
 
     // ── Disputes, and calls that go through one batch ────────────────────────
@@ -568,9 +626,27 @@ contract GasPerTransactionTest is GasRound {
                 kept++;
                 continue;
             }
-            vm.prank(who);
-            stake.unstake(95 ether); // keeps 5, so a penalty of 10 takes from both pots
+            _leave(who);
         }
+    }
+
+    /// @dev New test data after a lost challenge. Dearest when the first data was
+    ///      empty, because then nothing is overwritten. Changes nothing.
+    function _reassignLimit() private returns (uint256 limit) {
+        uint256 before = vm.snapshotState();
+        ta.assignAuditTestDataset(GI, 0, "", new bytes[](3), "promise");
+        (, address[] memory seats,,) = ta.getAuditorsBatch(GI, 0);
+        vm.startPrank(seats[0]);
+        token.approve(address(ta), type(uint256).max);
+        ta.openTestDataDispute(GI, 0);
+        vm.stopPrank();
+        vm.roll(vm.getBlockNumber() + ta.disputeWindowBlocks() + 1);
+        ta.closeExpiredDispute(GI, 0);
+        bytes memory data = _testData(0);
+        bytes4 reassign = ta.reassignAuditTestDataset.selector; // takes the same things
+        for (uint256 i; i < 4; i++) data[i] = reassign[i];
+        limit = _limitNeeded(address(this), address(ta), data);
+        vm.revertToState(before);
     }
 
     /// forge-config: default.isolate = true
@@ -580,21 +656,18 @@ contract GasPerTransactionTest is GasRound {
         _check(
             "assignAuditTestDataset", 3, _limitNeeded(address(this), address(ta), _testData(0)), 499_027
         );
+        _check("reassignAuditTestDataset", 3, _reassignLimit(), 480_862);
         _assignTestData();
         tc.setTestDataAssignedFlag(GI, true);
         tc.startLMsubmissionsEvaluation(GI);
-        _score(false, true); // everything but the last update of each batch
+        _sealOrOpen(false, false, false);
+        tc.startLMsubmissionsEvaluationReveal(GI);
 
+        // The first score of the round is the dearest: every counter is still empty.
         (, address[] memory seats, uint256[] memory models,) = ta.getAuditorsBatch(GI, 0);
-        uint256 worst;
-        for (uint256 k; k < 3; k++) {
-            (uint256 score,) = _answer(false, k);
-            bytes memory reveal = abi.encodeCall(ta.revealAuditScore, (GI, 0, models[2], score, true, SALT));
-            worst = _max(worst, _limitNeeded(seats[k], address(ta), reveal));
-            vm.prank(seats[k]);
-            ta.revealAuditScore(GI, 0, models[2], score, true, SALT);
-        }
-        _check("revealAuditScore", 3, worst, 173_608);
+        bytes memory reveal = abi.encodeCall(ta.revealAuditScore, (GI, 0, models[0], 99, true, SALT));
+        _check("revealAuditScore", 3, _limitNeeded(seats[0], address(ta), reveal), 199_781);
+        _sealOrOpen(false, false, true);
 
         tc.closeLMsubmissionsEvaluation(GI);
         _nextSeed();
@@ -612,7 +685,7 @@ contract GasPerTransactionTest is GasRound {
         _nextSeed();
         tc.lockDisputeSeed(GI, t1, 0);
         _leaveOnlyTheLastThree();
-        _step("resolveDispute", VALIDATORS, abi.encodeCall(tc.resolveDispute, (GI, t1, 0, true)), 2_439_453);
+        _step("resolveDispute", aggregatorCount, abi.encodeCall(tc.resolveDispute, (GI, t1, 0, true)), 2_439_453);
 
         uint256 before = vm.snapshotState();
         uint256 burned = token.totalSupply();
@@ -621,8 +694,7 @@ contract GasPerTransactionTest is GasRound {
         vm.revertToState(before);
 
         for (uint256 k; k < 3; k++) {
-            vm.prank(tc.reEvaluationAssignees(GI, t1, 0, k));
-            stake.unstake(95 ether);
+            _leave(tc.reEvaluationAssignees(GI, t1, 0, k));
         }
         vm.warp(vm.getBlockTimestamp() + tc.resolutionWindow() + 1);
         _step("expireDispute", 3, abi.encodeCall(tc.expireDispute, (GI, t1, 0)), 214_600);
@@ -637,5 +709,32 @@ contract GasPerTransactionTest is GasRound {
         vm.skip(n == 0);
         uint256[7] memory nothing;
         _round(n, Play(vm.envOr("PLAY", uint256(0))), nothing);
+    }
+}
+
+/// @notice An example of smaller caps with which everything fits, with room to
+///         spare, and the round still ends with a model.
+contract SmallerRoundGasPerTransactionTest is GasRound {
+    constructor() GasRound(60, 63) {}
+
+    /// forge-config: default.isolate = true
+    function test_smaller_answered_01000() public {
+        _round(
+            1000,
+            Play.EveryoneAnswers,
+            [uint256(8_515_625), 92_284, 4_871_093, 9_000_000, 3_441_406, 209_820, 1_470_703]
+        );
+        (,, bool finalized, bytes32 model) = tc.getTier2Batch(GI, 0);
+        assertTrue(finalized && model != 0, "the round ended without a model");
+    }
+
+    /// forge-config: default.isolate = true
+    function test_smaller_auditorsWorstCheckOn_01000() public {
+        _round(1000, Play.AuditorsWorstCheckOn, [uint256(11_687_500), 0, 0, 0, 0, 0, 0]);
+    }
+
+    /// forge-config: default.isolate = true
+    function test_smaller_aggregatorsWorst_01000() public {
+        _round(1000, Play.AggregatorsWorst, [uint256(4_757_812), 0, 0, 0, 0, 0, 0]);
     }
 }

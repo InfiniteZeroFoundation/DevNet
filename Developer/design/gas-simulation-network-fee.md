@@ -7,6 +7,8 @@
 **Run:** `forge clean && forge test --match-contract GasSimulationTest -vv`
 **All 19 tests pass** (re-measured at task_100926_12 baseline; `commitAuditScore` added).
 
+**Larger rounds:** this page measures at most 30 auditors, and gas after refunds. At the sizes the contracts allow, several calls don't fit in one transaction: see [gas-per-transaction.md](gas-per-transaction.md).
+
 ---
 
 ## Purpose
